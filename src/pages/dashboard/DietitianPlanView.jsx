@@ -3,7 +3,7 @@ import { useRouter } from "../../helpers/useRouter";
 import { LuArrowLeft, LuDownload, LuPencil } from "react-icons/lu";
 import toast from "react-hot-toast";
 import axios from "../../helpers/api/instance";
-import WhiteLabelDietPlanDocument, { PAGE_W } from "../../components/diet-plan/WhiteLabelDietPlanDocument";
+import WhiteLabelDietPlanDocument, { PAGE_W, PAGE_H } from "../../components/diet-plan/WhiteLabelDietPlanDocument";
 import { useScrollRestoration } from "../../helpers/useScrollRestoration";
 
 // ── Adapter: API response → WhiteLabelDietPlanDocument format ─────────────────
@@ -12,19 +12,31 @@ function adaptPlan(data) {
   const plan = data?.plan || data || {};
   const form = plan.form || plan.form_data || {};
 
+  // For manual plans the AI populates plan.client_profile with structured data.
+  // Use those values first; fall back to raw form fields for anything missing.
+  const cp = (plan.client_profile && typeof plan.client_profile === "object") ? plan.client_profile : {};
+  const pi = cp.personal_information    || {};
+  const cv = cp.current_vitals          || {};
+  const hg = cp.health_and_fitness_goals || {};
+  const lo = cp.lifestyle_overview      || {};
+  const mi = cp.medical_information     || {};
+  const di = cp.dietary_information     || {};
+
+  const heightSrc = form.height || pi.height;
+  const heightUnit = form.height_unit;
   const heightCm = form.height
     ? (form.height_unit === "ft_in" ? Math.round(Number(form.height) * 30.48) : Number(form.height))
-    : null;
+    : (cv.height_cm || null);
   const weightKg = form.weight
     ? (form.weight_unit === "lbs" ? +(Number(form.weight) * 0.453592).toFixed(1) : Number(form.weight))
-    : null;
+    : (cv.weight_kg || null);
 
   return {
     form_id: plan.id,
     summary: {
-      client_name:      plan.client_name || form.full_name || "Client",
+      client_name:      plan.client_name || form.full_name || pi.full_name || "Client",
       plan_duration:    plan.plan_duration,
-      diet_type:        plan.diet_type || form.diet_type,
+      diet_type:        plan.diet_type || form.diet_type || di.diet_type,
       calorie_range:    plan.calorie_range,
       primary_goal:     plan.primary_goal,
       protein_target_g: plan.protein_target_g,
@@ -33,47 +45,47 @@ function adaptPlan(data) {
     },
     client_profile: {
       personal_information: {
-        full_name:     form.full_name || plan.client_name || "—",
-        age:           form.age,
-        gender:        form.gender,
-        date_of_birth: form.dob || form.date_of_birth,
-        height:        form.height ? `${form.height} ${form.height_unit === "ft_in" ? "ft" : (form.height_unit || "cm")}` : null,
-        phone:         form.whatsapp || form.phone || null,
-        email:         form.email || null,
-        city:          form.city  || null,
-        state:         form.state || null,
+        full_name:     pi.full_name     || form.full_name     || plan.client_name || "—",
+        age:           pi.age           || form.age,
+        gender:        pi.gender        || form.gender,
+        date_of_birth: pi.date_of_birth || form.dob           || form.date_of_birth,
+        height:        pi.height        || (form.height ? `${form.height} ${form.height_unit === "ft_in" ? "ft" : (form.height_unit || "cm")}` : null),
+        phone:         pi.phone         || form.whatsapp       || form.phone       || null,
+        email:         pi.email         || form.email          || null,
+        city:          pi.city          || form.city           || null,
+        state:         pi.state         || form.state          || null,
       },
       current_vitals: {
-        weight_kg:    weightKg,
-        height_cm:    heightCm,
-        bmi:          plan.bmi,
-        bmi_category: plan.bmi_category,
-        bmr_kcal:     plan.bmr,
-        tdee_kcal:    plan.tdee,
+        weight_kg:    cv.weight_kg    || weightKg,
+        height_cm:    cv.height_cm    || heightCm,
+        bmi:          plan.bmi        || cv.bmi,
+        bmi_category: plan.bmi_category || cv.bmi_category,
+        bmr_kcal:     plan.bmr        || cv.bmr_kcal,
+        tdee_kcal:    plan.tdee       || cv.tdee_kcal,
       },
       health_and_fitness_goals: {
-        goals:        form.goals || (plan.primary_goal ? [plan.primary_goal] : []),
-        health_notes: form.health_notes || null,
+        goals:        hg.goals        || form.goals || (plan.primary_goal ? [plan.primary_goal] : []),
+        health_notes: hg.health_notes || form.health_notes || null,
       },
       lifestyle_overview: {
-        activity_level:   form.activity_level,
-        work_type:        form.work_type,
-        workout_type:     form.workout_type,
-        smoke_alcohol:    form.smoke_alcohol,
-        digestive_health: form.digestive_health,
+        activity_level:   lo.activity_level   || form.activity_level,
+        work_type:        lo.work_type         || form.work_type,
+        workout_type:     lo.workout_type      || form.workout_type,
+        smoke_alcohol:    lo.smoke_alcohol     || form.smoke_alcohol,
+        digestive_health: lo.digestive_health  || form.digestive_health,
       },
       medical_information: {
-        medical_conditions: form.medical_conditions,
-        other_condition:    form.other_condition,
-        on_medication:      form.on_medication,
-        medications:        form.medications,
-        food_allergies:     form.food_allergies,
+        medical_conditions: mi.medical_conditions || form.medical_conditions,
+        other_condition:    mi.other_condition    || form.other_condition,
+        on_medication:      mi.on_medication      || form.on_medication,
+        medications:        mi.medications        || form.medications,
+        food_allergies:     mi.food_allergies     || form.food_allergies,
       },
       dietary_information: {
-        diet_type:          form.diet_type || plan.diet_type,
-        cuisine_preference: form.cuisine_preference,
-        favorite_foods:     form.favorite_foods,
-        foods_dislike:      form.foods_dislike,
+        diet_type:          di.diet_type          || form.diet_type || plan.diet_type,
+        cuisine_preference: di.cuisine_preference || form.cuisine_preference,
+        favorite_foods:     di.favorite_foods     || form.favorite_foods,
+        foods_dislike:      di.foods_dislike      || form.foods_dislike,
       },
     },
     general_tips:     plan.general_tips     || [],
@@ -96,6 +108,7 @@ function adaptPlan(data) {
         lunch:           day.lunch       || [],
         snack:           day.snack       || [],
         dinner:          day.dinner      || [],
+        extra_meals:     day.extra_meals || [],
       })),
     })),
   };
@@ -158,24 +171,51 @@ export default function DietitianPlanView() {
     if (!docRef.current || downloading) return;
     setDownloading(true);
     const tid = toast.loading("Generating PDF…");
+
+    const wrap = docRef.current;
+    const API_BASE = "http://localhost:8000/api/v1";
+    const imgs = Array.from(wrap.querySelectorAll("img"));
+    const restoreSrcs = [];
+
+    // Pre-load all cross-origin images via backend proxy as data URLs
+    await Promise.all(imgs.map(async (img) => {
+      const src = img.src;
+      if (!src || src.startsWith("data:") || src.startsWith(window.location.origin)) return;
+      try {
+        const proxyUrl = `${API_BASE}/utils/proxy-image?url=${encodeURIComponent(src)}`;
+        const res  = await fetch(proxyUrl);
+        const blob = await res.blob();
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.readAsDataURL(blob);
+        });
+        restoreSrcs.push({ el: img, src });
+        img.src = dataUrl;
+      } catch { /* leave as-is */ }
+    }));
+
     try {
       const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
         import("jspdf"),
         import("html2canvas"),
       ]);
-      const pages = docRef.current.querySelectorAll(".dp-page");
-      const pdf   = new jsPDF({ orientation: "p", unit: "pt", format: "a4" });
-      const W     = pdf.internal.pageSize.getWidth();
-      const H     = pdf.internal.pageSize.getHeight();
+      const pages = wrap.querySelectorAll(".dp-page");
+      const pdf   = new jsPDF({ orientation: "portrait", unit: "px", format: [PAGE_W, PAGE_H], hotfixes: ["px_scaling"] });
 
       for (let i = 0; i < pages.length; i++) {
         const canvas = await html2canvas(pages[i], {
-          scale: 2, useCORS: true, backgroundColor: "#ffffff",
-          logging: false, windowWidth: PAGE_W,
+          scale: 2,
+          useCORS: false,
+          allowTaint: false,
+          backgroundColor: "#ffffff",
+          width: PAGE_W,
+          height: PAGE_H,
+          windowWidth: PAGE_W,
+          windowHeight: PAGE_H,
         });
-        const img = canvas.toDataURL("image/jpeg", 0.92);
-        if (i > 0) pdf.addPage();
-        pdf.addImage(img, "JPEG", 0, 0, W, H, undefined, "FAST");
+        if (i > 0) pdf.addPage([PAGE_W, PAGE_H]);
+        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, PAGE_W, PAGE_H);
       }
 
       const name = (plan?.summary?.client_name || "client").toString().replace(/\s+/g, "-");
@@ -184,6 +224,7 @@ export default function DietitianPlanView() {
     } catch {
       toast.error("Could not generate PDF.", { id: tid });
     } finally {
+      restoreSrcs.forEach(({ el, src }) => { el.src = src; });
       setDownloading(false);
     }
   };

@@ -19,6 +19,36 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("jspdf") || id.includes("html2canvas")) {
+            return "vendor-pdf";
+          }
+          if (id.includes("firebase") || id.includes("@firebase")) {
+            return "vendor-firebase";
+          }
+          if (id.includes("recharts") || id.includes("d3-") || id.includes("d3/")) {
+            return "vendor-charts";
+          }
+          if (id.includes("exceljs") || id.includes("xlsx")) {
+            return "vendor-excel";
+          }
+          if (
+            id.includes("bootstrap") ||
+            id.includes("framer-motion") ||
+            id.includes("react-icons")
+          ) {
+            return "vendor-ui";
+          }
+          return "vendor";
+        },
+      },
+    },
+  },
   optimizeDeps: {
     esbuildOptions: {
       loader: {

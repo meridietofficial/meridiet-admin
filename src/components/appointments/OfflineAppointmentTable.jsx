@@ -52,10 +52,15 @@ function StatusBadge({ status }) {
 }
 function SessionBadge({ type }) {
   const v = type === "video_call";
+  const m = type === "manual";
+  const bg    = v ? "#eff6ff" : m ? "#fff7ed" : "#f0fdf4";
+  const color = v ? "#2563eb" : m ? "#c2410c" : "#16a34a";
+  const border = v ? "#bfdbfe" : m ? "#fed7aa" : "#bbf7d0";
+  const label = v ? "Video Call" : m ? "Walk-in" : "In-Clinic";
   return (
-    <span style={{ background: v ? "#eff6ff" : "#f0fdf4", color: v ? "#2563eb" : "#16a34a", border: `1px solid ${v ? "#bfdbfe" : "#bbf7d0"}`, borderRadius: "20px", padding: "3px 10px", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "5px" }}>
+    <span style={{ background: bg, color, border: `1px solid ${border}`, borderRadius: "20px", padding: "3px 10px", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "5px" }}>
       {v ? <FaVideo size={10} /> : <FaMapMarkerAlt size={10} />}
-      {v ? "Video" : "In Person"}
+      {label}
     </span>
   );
 }
@@ -231,11 +236,6 @@ const STATUS_OPTIONS = [
   { value: "missed",    label: "Missed",    dot: "#7c3aed" },
 ];
 
-const SESSION_OPTIONS = [
-  { value: "",           label: "All Sessions" },
-  { value: "in_person",  label: "In Person" },
-  { value: "video_call", label: "Video Call" },
-];
 
 const PAYMENT_OPTIONS = [
   { value: "",      label: "All Payment" },
@@ -259,7 +259,6 @@ export default function OfflineAppointmentTable() {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [sessionFilter, setSessionFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -297,8 +296,7 @@ export default function OfflineAppointmentTable() {
     setLoading(true);
     const p = new URLSearchParams({ page: currentPage, limit: 20 });
     if (statusFilter)  p.append("status", statusFilter);
-    if (sessionFilter) p.append("session_type", sessionFilter);
-    if (paymentFilter) p.append("payment_collected", paymentFilter);
+    if (paymentFilter) p.append("payment_status", paymentFilter === "true" ? "paid" : "unpaid");
     if (dateFrom)      p.append("date_from", dateFrom);
     if (dateTo)        p.append("date_to", dateTo);
     if (search)        p.append("search", search);
@@ -310,7 +308,7 @@ export default function OfflineAppointmentTable() {
       })
       .catch((err) => toast.error(err?.response?.data?.message || "Failed to load offline appointments."))
       .finally(() => setLoading(false));
-  }, [activeView, currentPage, statusFilter, sessionFilter, paymentFilter, dateFrom, dateTo, search, refreshKey]);
+  }, [activeView, currentPage, statusFilter, paymentFilter, dateFrom, dateTo, search, refreshKey]);
 
   // ── Fetch: Missed ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -382,10 +380,10 @@ export default function OfflineAppointmentTable() {
   };
 
   const clearAllFilters = () => {
-    setStatusFilter(""); setSessionFilter(""); setPaymentFilter("");
+    setStatusFilter(""); setPaymentFilter("");
     setDateFrom(""); setDateTo(""); setSearch(""); setSearchInput(""); setCurrentPage(1);
   };
-  const hasAllFilters = statusFilter || sessionFilter || paymentFilter || dateFrom || dateTo || search;
+  const hasAllFilters = statusFilter || paymentFilter || dateFrom || dateTo || search;
 
   const DateRange = ({ from, to, onFrom, onTo }) => (
     <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -433,7 +431,6 @@ export default function OfflineAppointmentTable() {
             <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap", alignItems: "center" }}>
               <SearchBar value={searchInput} onChange={handleAllSearch} placeholder="Search name, phone, email..." />
               <FilterDropdown value={statusFilter} onChange={(v) => { setStatusFilter(v); setCurrentPage(1); }} options={STATUS_OPTIONS} placeholder="Status" />
-              <FilterDropdown value={sessionFilter} onChange={(v) => { setSessionFilter(v); setCurrentPage(1); }} options={SESSION_OPTIONS} placeholder="Session" />
               <FilterDropdown value={paymentFilter} onChange={(v) => { setPaymentFilter(v); setCurrentPage(1); }} options={PAYMENT_OPTIONS} placeholder="Payment" accent="#16a34a" />
               <DateRange
                 from={dateFrom} to={dateTo}
@@ -477,7 +474,7 @@ export default function OfflineAppointmentTable() {
                           </TD>
                           <TD><SessionBadge type={a.session_type} /></TD>
                           <TD><StatusBadge status={a.status} /></TD>
-                          <TD><PaymentCollectedBadge collected={a.payment_collected} method={a.payment_method} /></TD>
+                          <TD><PaymentCollectedBadge collected={a.payment_status === "paid"} method={a.payment_method} /></TD>
                           <TD style={{ fontWeight: 700, fontSize: "13px", color: "#111827" }}>
                             {a.fee > 0 ? `₹${a.fee}` : <span style={{ color: "#9ca3af" }}>Free</span>}
                           </TD>
@@ -560,7 +557,7 @@ export default function OfflineAppointmentTable() {
                                 <div style={{ fontSize: "10px", color: "#9ca3af", marginTop: "3px", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.missed_reason}</div>
                               )}
                             </TD>
-                            <TD><PaymentCollectedBadge collected={a.payment_collected} method={a.payment_method} /></TD>
+                            <TD><PaymentCollectedBadge collected={a.payment_status === "paid"} method={a.payment_method} /></TD>
                             <TD style={{ fontWeight: 700, fontSize: "13px", color: "#111827" }}>
                               {a.fee > 0 ? `₹${a.fee}` : <span style={{ color: "#9ca3af" }}>Free</span>}
                             </TD>
@@ -681,14 +678,14 @@ export default function OfflineAppointmentTable() {
                       <div className="col-6"><InfoRow label="Fee" value={detail.fee > 0 ? `₹${detail.fee}` : "Free"} /></div>
                       <div className="col-6"><InfoRow label="Method" value={detail.payment_method ? detail.payment_method.toUpperCase() : "—"} /></div>
                       <div className="col-12">
-                        <div style={{ background: detail.payment_collected ? "#f0fdf4" : "#fff7ed", border: `1px solid ${detail.payment_collected ? "#bbf7d0" : "#fed7aa"}`, borderRadius: "10px", padding: "10px 14px", display: "flex", alignItems: "center", gap: "10px" }}>
-                          <span style={{ fontSize: "18px" }}>{detail.payment_collected ? "✅" : "⏳"}</span>
+                        <div style={{ background: detail.payment_status === "paid" ? "#f0fdf4" : "#fff7ed", border: `1px solid ${detail.payment_status === "paid" ? "#bbf7d0" : "#fed7aa"}`, borderRadius: "10px", padding: "10px 14px", display: "flex", alignItems: "center", gap: "10px" }}>
+                          <span style={{ fontSize: "18px" }}>{detail.payment_status === "paid" ? "✅" : "⏳"}</span>
                           <div>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: detail.payment_collected ? "#16a34a" : "#c2410c" }}>
-                              {detail.payment_collected ? "Payment Collected by Dietitian" : "Payment Not Yet Collected"}
+                            <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: detail.payment_status === "paid" ? "#16a34a" : "#c2410c" }}>
+                              {detail.payment_status === "paid" ? "Payment Collected by Dietitian" : "Payment Not Yet Collected"}
                             </p>
                             <p style={{ margin: 0, fontSize: "11.5px", color: "#6b7280" }}>
-                              {detail.payment_collected
+                              {detail.payment_status === "paid"
                                 ? "Dietitian has received the fee directly from the patient."
                                 : "Patient has not yet paid. Dietitian manages collection."}
                             </p>

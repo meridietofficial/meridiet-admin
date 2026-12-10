@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { Table, Modal } from "react-bootstrap";
-import { FaEye, FaSearch, FaTimes, FaFilter } from "react-icons/fa";
+import { FaEye, FaSearch, FaTimes, FaFilter, FaEdit, FaTrash, FaPlus, FaToggleOn, FaToggleOff } from "react-icons/fa";
 import { LuBookOpen, LuChevronDown, LuX, LuMail, LuPhone, LuIndianRupee, LuUsers, LuMessageSquare, LuTrendingUp, LuCheckCircle, LuClock, LuXCircle, LuArrowRight } from "react-icons/lu";
 import GlobalPagination from "../common/GlobalPagination";
 import courseService from "../../services/courseService";
@@ -26,9 +27,10 @@ const ENQUIRY_STATUS_STYLES = {
   closed:    { bg: "#f0fdf4", color: "#16a34a", border: "#bbf7d0", dot: "#16a34a" },
 };
 const PAYMENT_STATUS_STYLES = {
-  pending: { bg: "#fffbeb", color: "#d97706", border: "#fde68a" },
-  paid:    { bg: "#f0fdf4", color: "#16a34a", border: "#bbf7d0" },
-  failed:  { bg: "#fef2f2", color: "#ef4444", border: "#fecaca" },
+  pending:     { bg: "#fffbeb", color: "#d97706", border: "#fde68a" },
+  paid:        { bg: "#f0fdf4", color: "#16a34a", border: "#bbf7d0" },
+  failed:      { bg: "#fef2f2", color: "#ef4444", border: "#fecaca" },
+  emi_partial: { bg: "#f0f4ff", color: "#4f46e5", border: "#c7d2fe" },
 };
 
 // ── Badge components ──────────────────────────────────────────────────────────
@@ -189,6 +191,7 @@ const VIEW_TABS = [
   { value: "stats",       label: "Overview",    color: "#1E8E3E" },
   { value: "enquiries",   label: "Enquiries",   color: "#2563eb" },
   { value: "enrollments", label: "Enrollments", color: "#7c3aed" },
+  { value: "courses",     label: "Courses",     color: "#0369a1" },
 ];
 
 const ENQUIRY_STATUS_OPTIONS = [
@@ -199,10 +202,11 @@ const ENQUIRY_STATUS_OPTIONS = [
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
-  { value: "",        label: "All Status" },
-  { value: "pending", label: "Pending" },
-  { value: "paid",    label: "Paid" },
-  { value: "failed",  label: "Failed" },
+  { value: "",            label: "All Status" },
+  { value: "pending",     label: "Pending" },
+  { value: "paid",        label: "Paid" },
+  { value: "emi_partial", label: "EMI Partial" },
+  { value: "failed",      label: "Failed" },
 ];
 
 const ENQUIRY_NEXT_STATUS = { new: "contacted", contacted: "closed" };
@@ -212,6 +216,7 @@ const ENQUIRY_NEXT_LABEL  = { new: "Mark Contacted", contacted: "Mark Closed" };
 //  MAIN COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
 export default function CourseTable() {
+  const navigate = useNavigate();
   const [activeView, setActiveView] = useState("stats");
 
   // ── Stats ──────────────────────────────────────────────────────────────────
@@ -237,6 +242,12 @@ export default function CourseTable() {
   const [enrollmentStatus, setEnrollmentStatus] = useState("");
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const enrollmentTimer = useRef(null);
+
+  // ── Courses CRUD ───────────────────────────────────────────────────────────
+  const [courses, setCourses] = useState([]);
+  const [coursesLoading, setCoursesLoading] = useState(false);
+  const [deletingCourseId, setDeletingCourseId] = useState(null);
+  const [togglingCourseId, setTogglingCourseId] = useState(null);
 
   // ── Modals ─────────────────────────────────────────────────────────────────
   const [showDetail, setShowDetail] = useState(false);
@@ -333,6 +344,37 @@ export default function CourseTable() {
       })
       .catch((err) => toast.error(err?.response?.data?.message || "Failed to update status."))
       .finally(() => setUpdatingStatus(false));
+  };
+
+  // ── Fetch: Courses ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (activeView !== "courses") return;
+    setCoursesLoading(true);
+    courseService.listCourses()
+      .then((res) => setCourses(res?.data?.data || []))
+      .catch(() => toast.error("Failed to load courses."))
+      .finally(() => setCoursesLoading(false));
+  }, [activeView, refreshKey]);
+
+  // ── Course navigation helpers ──────────────────────────────────────────────
+  const openCreateCourse = () => navigate("/dashboard/course-management/new");
+  const openEditCourse   = (c) => navigate(`/dashboard/course-management/${c.id}/edit`);
+
+  const handleToggleCourse = (id) => {
+    setTogglingCourseId(id);
+    courseService.toggleCourse(id)
+      .then(() => { toast.success("Course status updated."); setRefreshKey((k) => k + 1); })
+      .catch(() => toast.error("Failed to toggle course."))
+      .finally(() => setTogglingCourseId(null));
+  };
+
+  const handleDeleteCourse = (id, title) => {
+    if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    setDeletingCourseId(id);
+    courseService.deleteCourse(id)
+      .then(() => { toast.success("Course deleted."); setRefreshKey((k) => k + 1); })
+      .catch(() => toast.error("Failed to delete course."))
+      .finally(() => setDeletingCourseId(null));
   };
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -481,6 +523,82 @@ export default function CourseTable() {
             )}
           </>
         )}
+        {/* ════════════════════════════════════════════════════════════════
+            VIEW 4 — COURSES CRUD
+        ════════════════════════════════════════════════════════════════ */}
+        {activeView === "courses" && (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
+              <span style={{ fontWeight: 700, fontSize: "14px", color: "#0369a1" }}>All Courses ({courses.length})</span>
+              <button onClick={openCreateCourse}
+                style={{ height: "40px", border: "none", borderRadius: "10px", padding: "0 20px", background: "#0369a1", color: "#fff", fontWeight: 700, fontSize: "13px", cursor: "pointer", display: "flex", alignItems: "center", gap: "7px" }}>
+                <FaPlus size={11} /> Add Course
+              </button>
+            </div>
+
+            {coursesLoading ? <LoadingState /> : courses.length === 0 ? <EmptyState msg="No courses yet. Click 'Add Course' to create one." /> : (
+              <div style={{ overflowX: "auto", borderRadius: "12px", border: "1px solid #edf1ee", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+                <Table className="table mb-0" style={{ borderCollapse: "collapse", minWidth: "900px" }}>
+                  <thead>
+                    <tr>{["#", "Title", "Type", "Fee", "Duration", "Language", "EMI", "Status", "Sort", "Actions"].map((c) => <TH key={c}>{c}</TH>)}</tr>
+                  </thead>
+                  <tbody>
+                    {courses.map((c, i) => (
+                      <TR key={c.id} index={i}>
+                        <TD style={{ fontWeight: 700, color: "#0369a1", fontSize: "13px" }}>{c.id}</TD>
+                        <TD>
+                          <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111827" }}>{c.title}</p>
+                          <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af", fontFamily: "monospace" }}>{c.slug}</p>
+                        </TD>
+                        <TD>
+                          <span style={{ background: c.type === "long" ? "#eff6ff" : "#fef3c7", color: c.type === "long" ? "#2563eb" : "#92400e", border: `1px solid ${c.type === "long" ? "#bfdbfe" : "#fde68a"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700, textTransform: "capitalize" }}>
+                            {c.type}
+                          </span>
+                        </TD>
+                        <TD>
+                          <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111" }}>{fmtRupees(c.fee)}</p>
+                          {c.original_fee && <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af", textDecoration: "line-through" }}>{fmtRupees(c.original_fee)}</p>}
+                        </TD>
+                        <TD style={{ fontSize: "12.5px", color: "#374151" }}>{c.duration || "—"}</TD>
+                        <TD style={{ fontSize: "12.5px", color: "#374151" }}>{c.language || "—"}</TD>
+                        <TD>
+                          <span style={{ background: c.emi_enabled ? "#f0fdf4" : "#f9fafb", color: c.emi_enabled ? "#16a34a" : "#9ca3af", border: `1px solid ${c.emi_enabled ? "#bbf7d0" : "#e5e7eb"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700 }}>
+                            {c.emi_enabled ? "Yes" : "No"}
+                          </span>
+                        </TD>
+                        <TD>
+                          <span style={{ background: c.is_active ? "#f0fdf4" : "#fef2f2", color: c.is_active ? "#16a34a" : "#ef4444", border: `1px solid ${c.is_active ? "#bbf7d0" : "#fecaca"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700 }}>
+                            {c.is_active ? "Active" : "Inactive"}
+                          </span>
+                        </TD>
+                        <TD style={{ fontSize: "12.5px", color: "#374151", textAlign: "center" }}>{c.sort_order}</TD>
+                        <TD>
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            <ActionBtn onClick={() => openEditCourse(c)} title="Edit" bg="#f0fdf4">
+                              <FaEdit style={{ color: "#16a34a", fontSize: "12px" }} />
+                            </ActionBtn>
+                            <ActionBtn onClick={() => handleToggleCourse(c.id)} title={c.is_active ? "Deactivate" : "Activate"} bg="#f0f4ff">
+                              {togglingCourseId === c.id
+                                ? <span className="spinner-border spinner-border-sm" style={{ color: "#4f46e5", width: "12px", height: "12px" }} />
+                                : c.is_active
+                                  ? <FaToggleOn style={{ color: "#4f46e5", fontSize: "13px" }} />
+                                  : <FaToggleOff style={{ color: "#9ca3af", fontSize: "13px" }} />}
+                            </ActionBtn>
+                            <ActionBtn onClick={() => handleDeleteCourse(c.id, c.title)} title="Delete" bg="#fef2f2">
+                              {deletingCourseId === c.id
+                                ? <span className="spinner-border spinner-border-sm" style={{ color: "#ef4444", width: "12px", height: "12px" }} />
+                                : <FaTrash style={{ color: "#ef4444", fontSize: "11px" }} />}
+                            </ActionBtn>
+                          </div>
+                        </TD>
+                      </TR>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* ════════════════════════════════════════════════════════════════════════
@@ -521,9 +639,10 @@ function StatsOverview({ stats }) {
   const enr = stats.enquiries  || {};
   const enl = stats.enrollments || {};
   const total = enl.total || 0;
-  const paidPct    = total ? Math.round((enl.paid    || 0) / total * 100) : 0;
-  const pendingPct = total ? Math.round((enl.pending || 0) / total * 100) : 0;
-  const failedPct  = total ? Math.round((enl.failed  || 0) / total * 100) : 0;
+  const paidPct       = total ? Math.round((enl.paid        || 0) / total * 100) : 0;
+  const emiPartialPct = total ? Math.round((enl.emi_partial || 0) / total * 100) : 0;
+  const pendingPct    = total ? Math.round((enl.pending     || 0) / total * 100) : 0;
+  const failedPct     = total ? Math.round((enl.failed      || 0) / total * 100) : 0;
 
   const enqTotal       = enr.total    || 0;
   const newPct         = enqTotal ? Math.round((enr.new       || 0) / enqTotal * 100) : 0;
@@ -579,13 +698,15 @@ function StatsOverview({ stats }) {
             <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.55)" }}>{total} total enrollments</span>
           </div>
           <div style={{ height: "8px", borderRadius: "8px", background: "rgba(255,255,255,0.12)", overflow: "hidden", display: "flex" }}>
-            <div style={{ width: `${paidPct}%`, background: "#4ade80", transition: "width 0.8s ease" }} />
-            <div style={{ width: `${pendingPct}%`, background: "#fbbf24", transition: "width 0.8s ease" }} />
-            <div style={{ width: `${failedPct}%`, background: "#f87171", transition: "width 0.8s ease" }} />
+            <div style={{ width: `${paidPct}%`,       background: "#4ade80", transition: "width 0.8s ease" }} />
+            <div style={{ width: `${emiPartialPct}%`, background: "#818cf8", transition: "width 0.8s ease" }} />
+            <div style={{ width: `${pendingPct}%`,    background: "#fbbf24", transition: "width 0.8s ease" }} />
+            <div style={{ width: `${failedPct}%`,     background: "#f87171", transition: "width 0.8s ease" }} />
           </div>
           <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
             {[
               { dot: "#4ade80", label: `Paid ${paidPct}%` },
+              { dot: "#818cf8", label: `EMI ${emiPartialPct}%` },
               { dot: "#fbbf24", label: `Pending ${pendingPct}%` },
               { dot: "#f87171", label: `Failed ${failedPct}%` },
             ].map((l) => (
@@ -604,10 +725,11 @@ function StatsOverview({ stats }) {
         <span style={{ fontWeight: 700, fontSize: "13px", color: "#374151", textTransform: "uppercase", letterSpacing: "0.7px" }}>Enrollment Breakdown</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "12px", marginBottom: "28px" }}>
-        <MiniStatCard label="Total Enrollments" value={(enl.total    || 0).toLocaleString("en-IN")} color="#7c3aed" bg="#f5f3ff" icon={LuUsers}       />
-        <MiniStatCard label="Paid"              value={(enl.paid     || 0).toLocaleString("en-IN")} color="#16a34a" bg="#f0fdf4" icon={LuCheckCircle} pct={paidPct}    barColor="#16a34a" />
-        <MiniStatCard label="Pending Payment"   value={(enl.pending  || 0).toLocaleString("en-IN")} color="#d97706" bg="#fffbeb" icon={LuClock}        pct={pendingPct} barColor="#f59e0b" />
-        <MiniStatCard label="Failed"            value={(enl.failed   || 0).toLocaleString("en-IN")} color="#ef4444" bg="#fef2f2" icon={LuXCircle}      pct={failedPct}  barColor="#ef4444" />
+        <MiniStatCard label="Total Enrollments" value={(enl.total       || 0).toLocaleString("en-IN")} color="#7c3aed" bg="#f5f3ff" icon={LuUsers}       />
+        <MiniStatCard label="Paid"              value={(enl.paid        || 0).toLocaleString("en-IN")} color="#16a34a" bg="#f0fdf4" icon={LuCheckCircle} pct={paidPct}       barColor="#16a34a" />
+        <MiniStatCard label="EMI Partial"       value={(enl.emi_partial || 0).toLocaleString("en-IN")} color="#4f46e5" bg="#f0f4ff" icon={LuClock}        pct={emiPartialPct} barColor="#4f46e5" />
+        <MiniStatCard label="Pending Payment"   value={(enl.pending     || 0).toLocaleString("en-IN")} color="#d97706" bg="#fffbeb" icon={LuClock}        pct={pendingPct}    barColor="#f59e0b" />
+        <MiniStatCard label="Failed"            value={(enl.failed      || 0).toLocaleString("en-IN")} color="#ef4444" bg="#fef2f2" icon={LuXCircle}      pct={failedPct}     barColor="#ef4444" />
       </div>
 
       {/* ── Enquiries Section ── */}

@@ -15,6 +15,7 @@ const appointmentService = {
   approveNoShow:         (id)     => axiosInstance.post(`${BASE}/${id}/approve-no-show`),
   bookAppointment:       (body)   => axiosInstance.post(`${BASE}/book`, body),
   reschedule:            (id, body) => axiosInstance.patch(`${BASE}/${id}/reschedule`, body),
+  delete:                (id)       => axiosInstance.delete(`${BASE}/${id}`),
 };
 
 export default appointmentService;

@@ -10,7 +10,6 @@ import {
   LuActivity, LuServer, LuDatabase, LuHeadphones,
   LuSalad, LuClock, LuClipboardList, LuCalendar as LuCalendarIcon, LuUserPlus,
 } from "react-icons/lu";
-import ExcelJS from "exceljs";
 import API from "../../helpers/api";
 
 // ── Auto-derive grouping period from date range ───────────────────────────────
@@ -202,6 +201,7 @@ const Dashboard = () => {
       const res = await API.apiGet("dashboardExport", `?from=${dateRange.from}&to=${dateRange.to}`);
       const rows = res?.data?.data?.rows || [];
 
+      const { default: ExcelJS } = await import("exceljs");
       const totalAppt  = rows.reduce((s, r) => s + Number(r.appointment_consultation), 0);
       const totalPlan  = rows.reduce((s, r) => s + Number(r.diet_plan), 0);
       const totalReg   = rows.reduce((s, r) => s + Number(r.dietitian_registration), 0);
@@ -902,10 +902,11 @@ function RecentDietRequests({ dateRange }) {
   );
 }
 
-// ── Appointment Overview — pie chart (online / offline / unpaid) ─────────────
+// ── Appointment Overview — pie chart (online / offline / admin / completed) ───
 const APPT_META = [
   { key: "online",    label: "Online (Paid)", sub: "Razorpay · Platform", color: "#0891b2", bg: "#ecfeff", border: "#a5f3fc" },
-  { key: "offline",   label: "Offline",        sub: "Dietitian · Manual",  color: "#7c3aed", bg: "#faf5ff", border: "#ddd6fe" },
+  { key: "offline",   label: "Offline",        sub: "Dietitian · Walk-in", color: "#7c3aed", bg: "#faf5ff", border: "#ddd6fe" },
+  { key: "admin",     label: "Admin Booked",   sub: "Admin · Free Consult", color: "#2563eb", bg: "#eff6ff", border: "#bfdbfe" },
   { key: "completed", label: "Completed",       sub: "All Sources",         color: "#1E8E3E", bg: "#e8f5ee", border: "#bbf7d0" },
 ];
 
@@ -922,11 +923,14 @@ function AppointmentOverview({ dateRange }) {
       .finally(() => setLoading(false));
   }, [dateRange]);
 
-  const pieData = APPT_META.map(m => ({
+  // Pie only uses the 3 mutually-exclusive source buckets.
+  // "Completed" is a cross-cut of all sources — including it as a 4th segment
+  // would make pie segments sum to more than the center total.
+  const pieData = APPT_META.filter(m => m.key !== "completed").map(m => ({
     name: m.label,
-    value: m.key === "online"    ? (data?.online?.count    ?? 0)
-         : m.key === "offline"   ? (data?.offline?.count   ?? 0)
-         :                         (data?.completed?.count ?? 0),
+    value: m.key === "online"  ? (data?.online?.count  ?? 0)
+         : m.key === "offline" ? (data?.offline?.count ?? 0)
+         :                       (data?.admin?.count   ?? 0),
   }));
 
   return (
@@ -950,7 +954,7 @@ function AppointmentOverview({ dateRange }) {
                   dataKey="value" paddingAngle={3}
                   startAngle={90} endAngle={-270}
                 >
-                  {APPT_META.map((m, i) => (
+                  {APPT_META.filter(m => m.key !== "completed").map((m, i) => (
                     <Cell key={i} fill={m.color} stroke="none" />
                   ))}
                 </Pie>
@@ -973,14 +977,16 @@ function AppointmentOverview({ dateRange }) {
           </div>
         </div>
 
-        {/* 3 strips */}
+        {/* 4 strips */}
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "6px", marginTop: "10px" }}>
           {APPT_META.map((m) => {
             const count   = m.key === "online"    ? data?.online?.count
                           : m.key === "offline"   ? data?.offline?.count
+                          : m.key === "admin"     ? data?.admin?.count
                           :                         data?.completed?.count;
             const revenue = m.key === "online"    ? data?.online?.revenue
                           : m.key === "offline"   ? data?.offline?.revenue
+                          : m.key === "admin"     ? data?.admin?.revenue
                           :                         data?.completed?.revenue;
             return (
               <div key={m.key} style={{
@@ -1019,7 +1025,7 @@ function AppointmentOverview({ dateRange }) {
   );
 }
 
-// ── Recent Appointments — paid online only ────────────────────────────────────
+// ── Recent Appointments — all paid appointments ───────────────────────────────
 const APPT_STATUS_STYLE = {
   confirmed:  { color: "#1E8E3E", bg: "#dcfce7" },
   completed:  { color: "#0891b2", bg: "#cffafe" },
@@ -1061,7 +1067,7 @@ function RecentAppointments({ dateRange }) {
       ) : items.length === 0 ? (
         <div style={{ textAlign: "center", padding: "30px 0", color: "#aaa" }}>
           <LuCalendarIcon size={32} style={{ marginBottom: "8px", opacity: 0.4 }} />
-          <p style={{ margin: 0, fontSize: "13px" }}>No paid appointments found</p>
+          <p style={{ margin: 0, fontSize: "13px" }}>No appointments found</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -1082,9 +1088,17 @@ function RecentAppointments({ dateRange }) {
                   {!r.client_avatar && <span style={{ fontSize: "12px", fontWeight: 700, color: "#fff" }}>{initials}</span>}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 600, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.client_name || "—"}
-                  </p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap" }}>
+                    <p style={{ margin: 0, fontSize: "12px", fontWeight: 600, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {r.client_name || "—"}
+                    </p>
+                    {r.appointment_source === "admin" && (
+                      <span style={{ fontSize: "9px", fontWeight: 700, color: "#2563eb", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "10px", padding: "1px 5px", whiteSpace: "nowrap" }}>Admin</span>
+                    )}
+                    {r.appointment_source === "dietitian" && (
+                      <span style={{ fontSize: "9px", fontWeight: 700, color: "#c2410c", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "10px", padding: "1px 5px", whiteSpace: "nowrap" }}>Walk-in</span>
+                    )}
+                  </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "10px", color: "#888" }}>
                       {r.dietitian_name || "—"}
@@ -1093,6 +1107,10 @@ function RecentAppointments({ dateRange }) {
                     <span style={{ fontSize: "10px", color: "#888" }}>
                       {r.appointment_date ? new Date(r.appointment_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—"}
                       {r.slot ? ` · ${r.slot}` : ""}
+                    </span>
+                    <span style={{ fontSize: "10px", color: "#ccc" }}>·</span>
+                    <span style={{ fontSize: "10px", fontWeight: 600, color: r.session_type === "video_call" ? "#2563eb" : r.session_type === "in_person" ? "#16a34a" : "#c2410c" }}>
+                      {r.session_type === "video_call" ? "Video" : r.session_type === "in_person" ? "In-Person" : "Walk-in"}
                     </span>
                   </div>
                 </div>
@@ -1176,11 +1194,20 @@ function RecentRegistrations({ dateRange }) {
                   <p style={{ margin: 0, fontSize: "12px", fontWeight: 600, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.name || "—"}
                   </p>
-                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "10px", color: "#888", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {r.email || "—"}
                     </span>
                     {r.phone && <><span style={{ fontSize: "10px", color: "#ccc" }}>·</span><span style={{ fontSize: "10px", color: "#888" }}>{r.phone}</span></>}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px" }}>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                    </span>
+                    <span style={{ fontSize: "10px", color: "#ccc" }}>·</span>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : ""}
+                    </span>
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "3px", flexShrink: 0 }}>

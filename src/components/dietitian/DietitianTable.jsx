@@ -6,7 +6,6 @@ import { MdBlock, MdCheckCircle, MdDelete, MdClose } from "react-icons/md";
 import GlobalPagination from "../common/GlobalPagination";
 import API from "../../helpers/api";
 import toast from "react-hot-toast";
-import * as XLSX from "xlsx";
 import { IN_STATES } from "../../data/indiaCities";
 import { uploadDocuments } from "../../services/dietitianUploadService";
 
@@ -518,9 +517,11 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
   const handleExportExcel = () => {
     setIsExporting(true);
     API.apiGet(apiKey, `?${buildParams({ page: 1, limit: 10000 })}`)
-      .then((res) => {
+      .then(async (res) => {
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
+
+        const XLSX = await import("xlsx");
 
         const formatAvailability = (avail) => {
           if (!avail || typeof avail !== "object") return "—";

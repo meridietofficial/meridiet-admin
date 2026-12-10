@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { Routes, Route, Outlet } from "react-router-dom";
 import { ThemeProvider } from "react-bootstrap";
 import { Provider } from "react-redux";
@@ -11,35 +11,36 @@ import LoaderR from "./components/common/LoaderR";
 import Layout from "./components/layout";
 import Header from "./components/common/Header";
 
-// Pages
-import Home from "./pages/Home";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import Dashboard from "./pages/dashboard/Dashboard";
-import UserManagement from "./pages/dashboard/UserManagement";
-import Setting from "./pages/dashboard/Setting";
-import DietitianManagement from "./pages/dashboard/DietitianManagement";
-import DietitianRequests from "./pages/dashboard/DietitianRequests";
-import DietChartRequests from "./pages/dashboard/DietChartRequests";
-import DietPlanPage from "./pages/dashboard/DietPlan";
-import AIDietPlans from "./pages/dashboard/AIDietPlans";
-import AIDietPlanReview from "./pages/dashboard/AIDietPlanReview";
-import AIDietPlanView from "./pages/dashboard/AIDietPlanView";
-import NutritionConfigPage from "./pages/dashboard/NutritionConfig";
-import CouponManagement from "./pages/dashboard/CouponManagement";
-import CouponRedemptions from "./pages/dashboard/CouponRedemptions";
-import Appointments from "./pages/dashboard/Appointments";
-import CourseManagement from "./pages/dashboard/CourseManagement";
-import HealthGoalsList from "./pages/dashboard/ai-diet-plan/HealthGoalsList";
-import DiseaseList from "./pages/dashboard/ai-diet-plan/DiseaseList";
-import FoodAllergiesList from "./pages/dashboard/ai-diet-plan/FoodAllergiesList";
-import CuisineList from "./pages/dashboard/ai-diet-plan/CuisineList";
-import MedicalConditionsList from "./pages/dashboard/ai-diet-plan/MedicalConditionsList";
-import BroadcastEmailPage from "./pages/dashboard/BroadcastEmail";
-import Earnings from "./pages/dashboard/Earnings";
-import Career from "./pages/dashboard/Career";
-import OfflineAppointments from "./pages/dashboard/OfflineAppointments";
-import OfflineDietCharts from "./pages/dashboard/OfflineDietCharts";
-import DietitianPlanView from "./pages/dashboard/DietitianPlanView";
+// Pages — lazy-loaded for route-level code splitting
+const Home                  = lazy(() => import("./pages/Home"));
+const ForgotPasswordPage    = lazy(() => import("./pages/ForgotPasswordPage"));
+const Dashboard             = lazy(() => import("./pages/dashboard/Dashboard"));
+const UserManagement        = lazy(() => import("./pages/dashboard/UserManagement"));
+const Setting               = lazy(() => import("./pages/dashboard/Setting"));
+const DietitianManagement   = lazy(() => import("./pages/dashboard/DietitianManagement"));
+const DietitianRequests     = lazy(() => import("./pages/dashboard/DietitianRequests"));
+const DietChartRequests     = lazy(() => import("./pages/dashboard/DietChartRequests"));
+const DietPlanPage          = lazy(() => import("./pages/dashboard/DietPlan"));
+const AIDietPlans           = lazy(() => import("./pages/dashboard/AIDietPlans"));
+const AIDietPlanReview      = lazy(() => import("./pages/dashboard/AIDietPlanReview"));
+const AIDietPlanView        = lazy(() => import("./pages/dashboard/AIDietPlanView"));
+const NutritionConfigPage   = lazy(() => import("./pages/dashboard/NutritionConfig"));
+const CouponManagement      = lazy(() => import("./pages/dashboard/CouponManagement"));
+const CouponRedemptions     = lazy(() => import("./pages/dashboard/CouponRedemptions"));
+const Appointments          = lazy(() => import("./pages/dashboard/Appointments"));
+const CourseManagement      = lazy(() => import("./pages/dashboard/CourseManagement"));
+const CourseForm            = lazy(() => import("./pages/dashboard/CourseForm"));
+const HealthGoalsList       = lazy(() => import("./pages/dashboard/ai-diet-plan/HealthGoalsList"));
+const DiseaseList           = lazy(() => import("./pages/dashboard/ai-diet-plan/DiseaseList"));
+const FoodAllergiesList     = lazy(() => import("./pages/dashboard/ai-diet-plan/FoodAllergiesList"));
+const CuisineList           = lazy(() => import("./pages/dashboard/ai-diet-plan/CuisineList"));
+const MedicalConditionsList = lazy(() => import("./pages/dashboard/ai-diet-plan/MedicalConditionsList"));
+const BroadcastEmailPage    = lazy(() => import("./pages/dashboard/BroadcastEmail"));
+const Earnings              = lazy(() => import("./pages/dashboard/Earnings"));
+const Career                = lazy(() => import("./pages/dashboard/Career"));
+const OfflineAppointments   = lazy(() => import("./pages/dashboard/OfflineAppointments"));
+const OfflineDietCharts     = lazy(() => import("./pages/dashboard/OfflineDietCharts"));
+const DietitianPlanView     = lazy(() => import("./pages/dashboard/DietitianPlanView"));
 
 const LoaderHandler = () => {
   const { loading } = useLoader();
@@ -72,6 +73,7 @@ function App() {
             <LoaderHandler />
             <Toaster />
 
+            <Suspense fallback={<LoaderR />}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -95,6 +97,8 @@ function App() {
                 <Route path="offline-diet-charts" element={<OfflineDietCharts />} />
                 <Route path="dietitian-plans/:id/view" element={<DietitianPlanView />} />
                 <Route path="course-management" element={<CourseManagement />} />
+                <Route path="course-management/new" element={<CourseForm />} />
+                <Route path="course-management/:id/edit" element={<CourseForm />} />
                 <Route path="ai-diet-plan/health-goals" element={<HealthGoalsList />} />
                 <Route path="ai-diet-plan/diseases" element={<DiseaseList />} />
                 <Route path="ai-diet-plan/food-allergies" element={<FoodAllergiesList />} />
@@ -105,6 +109,7 @@ function App() {
                 <Route path="career" element={<Career />} />
               </Route>
             </Routes>
+            </Suspense>
 
             <div id="recaptcha-container" className="d-none" />
           </LoaderProvider>

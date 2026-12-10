@@ -66,10 +66,15 @@ function PaymentBadge({ status }) {
 }
 function SessionBadge({ type }) {
   const v = type === "video_call";
+  const m = type === "manual";
+  const bg    = v ? "#eff6ff" : m ? "#fff7ed" : "#f0fdf4";
+  const color = v ? "#2563eb" : m ? "#c2410c" : "#16a34a";
+  const border = v ? "#bfdbfe" : m ? "#fed7aa" : "#bbf7d0";
+  const label = v ? "Video Call" : m ? "Walk-in" : "In-Clinic";
   return (
-    <span style={{ background: v ? "#eff6ff" : "#f0fdf4", color: v ? "#2563eb" : "#16a34a", border: `1px solid ${v ? "#bfdbfe" : "#bbf7d0"}`, borderRadius: "20px", padding: "3px 10px", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "5px" }}>
+    <span style={{ background: bg, color, border: `1px solid ${border}`, borderRadius: "20px", padding: "3px 10px", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "5px" }}>
       {v ? <FaVideo size={10} /> : <FaMapMarkerAlt size={10} />}
-      {v ? "Video" : "In Person"}
+      {label}
     </span>
   );
 }
@@ -599,6 +604,18 @@ export default function AppointmentTable() {
     appointmentService.get(id).then((res) => setDetail(res?.data?.data || null)).catch(() => {}).finally(() => setLoadingDetail(false));
   };
 
+  // ── Delete appointment ──────────────────────────────────────────────────────
+  const [deletingAppt, setDeletingAppt] = useState(false);
+  const handleDeleteAppointment = () => {
+    if (!detail) return;
+    if (!window.confirm(`Delete appointment #${detail.id}? This cannot be undone.`)) return;
+    setDeletingAppt(true);
+    appointmentService.delete(detail.id)
+      .then(() => { toast.success(`Appointment #${detail.id} deleted.`); setShowDetail(false); setRefreshKey((k) => k + 1); })
+      .catch((err) => toast.error(err?.response?.data?.message || "Failed to delete."))
+      .finally(() => setDeletingAppt(false));
+  };
+
   // ── Approve payment ─────────────────────────────────────────────────────────
   const handleApprove = () => {
     if (!detail) return;
@@ -1022,7 +1039,9 @@ export default function AppointmentTable() {
                               <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "11.5px", color: "#6b7280", marginTop: "3px" }}>
                                 <LuClock size={11} color="#9ca3af" />
                                 {a.slot} · {a.duration}min
-                                <span style={{ marginLeft: "2px", color: isVideo ? "#2563eb" : "#16a34a" }}>{isVideo ? <FaVideo size={9} /> : <FaMapMarkerAlt size={9} />}</span>
+                              </div>
+                              <div style={{ marginTop: "4px" }}>
+                                <SessionBadge type={a.session_type} />
                               </div>
                               {a.reschedule_count > 0 && <div style={{ marginTop: "5px" }}><RescheduledBadge count={a.reschedule_count} /></div>}
                             </TD>
@@ -1207,8 +1226,8 @@ export default function AppointmentTable() {
                 )}
               </div>
 
-              {/* Payment Approval card */}
-              {detail.status === "completed" && detail.payment_status === "paid" && (() => {
+              {/* Payment Approval card — only for platform appointments (not walk-ins) */}
+              {detail.status === "completed" && detail.payment_status === "paid" && detail.appointment_source !== "dietitian" && (() => {
                 const isNoShow = detail.missed_type === "patient_no_show";
                 const chargeableAmount = detail.final_amount ?? detail.fee;
                 const { commission, afterCommission, amountCredited } = calcBreakdown(chargeableAmount, isNoShow, commissionPct);
@@ -1298,8 +1317,9 @@ export default function AppointmentTable() {
                     <div className="row g-2">
                       <div className="col-6"><InfoRow label="Date" value={formatDate(detail.appointment_date)} /></div>
                       <div className="col-6"><InfoRow label="Time Slot" value={`${detail.slot} (${detail.duration} min)`} /></div>
+                      <div className="col-6"><InfoRow label="Session Type" value={detail.session_type === "video_call" ? "Video Call" : detail.session_type === "in_person" ? "In-Clinic" : "Walk-in (Manual)"} /></div>
+                      <div className="col-6"><InfoRow label="Booked By" value={detail.appointment_source === "admin" ? "Admin" : detail.appointment_source === "dietitian" ? "Dietitian (Walk-in)" : "User (Website)"} /></div>
                       <div className="col-6"><InfoRow label="Fee" value={`₹${detail.fee} ${detail.currency}`} /></div>
-                      <div className="col-6"><InfoRow label="Booked By" value={detail.appointment_source === "admin" ? "Admin" : detail.appointment_source === "dietitian" ? "Dietitian" : "User (Website)"} /></div>
                       {detail.payment_method && <div className="col-6"><InfoRow label="Payment Method" value={detail.payment_method.charAt(0).toUpperCase() + detail.payment_method.slice(1)} /></div>}
                       {detail.parent_appointment_id && <div className="col-6"><InfoRow label="Parent Appointment" value={`#${detail.parent_appointment_id}`} /></div>}
                       {detail.is_follow_up && detail.follow_up_type && <div className="col-6"><InfoRow label="Follow-up Type" value={detail.follow_up_type.replace(/_/g, " ")} /></div>}
@@ -1450,7 +1470,11 @@ export default function AppointmentTable() {
           ) : null}
         </Modal.Body>
 
-        <Modal.Footer style={{ background: "#fff", borderTop: "1px solid #e5e7eb", padding: "14px 24px" }}>
+        <Modal.Footer style={{ background: "#fff", borderTop: "1px solid #e5e7eb", padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Button onClick={handleDeleteAppointment} disabled={deletingAppt}
+            style={{ background: "#fef2f2", color: "#ef4444", border: "1px solid #fecaca", borderRadius: "10px", fontWeight: 700, fontSize: "13px", display: "flex", alignItems: "center", gap: "6px" }}>
+            {deletingAppt ? <><span className="spinner-border spinner-border-sm" role="status" /> Deleting...</> : <><FaBan size={12} /> Delete</>}
+          </Button>
           <Button variant="outline-secondary" onClick={() => setShowDetail(false)} style={{ borderRadius: "10px", fontWeight: 600 }}>Close</Button>
         </Modal.Footer>
       </Modal>
@@ -1467,7 +1491,8 @@ export default function AppointmentTable() {
         <Modal.Body style={{ padding: "20px" }}>
           {detail && (() => {
             const isNoShow = detail.missed_type === "patient_no_show";
-            const { commission, afterCommission, amountCredited } = calcBreakdown(detail.fee, isNoShow, commissionPct);
+            const chargeableAmount = detail.final_amount ?? detail.fee;
+            const { commission, afterCommission, amountCredited } = calcBreakdown(chargeableAmount, isNoShow, commissionPct);
             return (
               <>
                 <div style={{ background: "#f8f9fa", borderRadius: "10px", padding: "14px", marginBottom: "14px", display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", alignItems: "baseline" }}>
@@ -1485,8 +1510,8 @@ export default function AppointmentTable() {
                 )}
                 <div style={{ border: "1px solid #e5e7eb", borderRadius: "10px", overflow: "hidden" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid #e5e7eb" }}>
-                    <span style={{ fontSize: "12.5px", color: "#6b7280" }}>Consultation Fee</span>
-                    <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#111827" }}>₹{detail.fee}</span>
+                    <span style={{ fontSize: "12.5px", color: "#6b7280" }}>Amount Charged</span>
+                    <span style={{ fontSize: "12.5px", fontWeight: 700, color: "#111827" }}>₹{chargeableAmount}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid #e5e7eb" }}>
                     <span style={{ fontSize: "12.5px", color: "#6b7280" }}>Commission ({commissionPct}%)</span>

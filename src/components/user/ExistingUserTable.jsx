@@ -5,7 +5,6 @@ import { MdBlock, MdCheckCircle, MdDelete, MdPersonOff, MdClose } from "react-ic
 import GlobalPagination from "../common/GlobalPagination";
 import API from "../../helpers/api";
 import toast from "react-hot-toast";
-import * as XLSX from "xlsx";
 
 const formatDate = (iso) => {
   if (!iso) return "N/A";
@@ -140,10 +139,11 @@ export default function ExistingUserTable({ onStatsChange }) {
     setIsExporting(true);
     // Fetch all filtered data (large limit)
     API.apiGet("existingUserList", `?${buildParams({ page: 1, limit: 10000 })}`)
-      .then((res) => {
+      .then(async (res) => {
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
 
+        const XLSX = await import("xlsx");
         const rows = data.map((u, i) => ({
           "#": i + 1,
           "Name": u.full_name || "N/A",

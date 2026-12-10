@@ -7,7 +7,6 @@ import { LuSalad } from "react-icons/lu";
 import GlobalPagination from "../common/GlobalPagination";
 import API from "../../helpers/api";
 import toast from "react-hot-toast";
-import * as XLSX from "xlsx";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -238,9 +237,11 @@ export default function DietRequestTable({ activeTab, onTabChange, onStatsChange
   const handleExportExcel = () => {
     setIsExporting(true);
     API.apiGet(apiKey, `?${buildParams({ page: 1, limit: 10000 })}`)
-      .then((res) => {
+      .then(async (res) => {
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
+
+        const XLSX = await import("xlsx");
 
         const isPaid = activeTab === "paid";
         const rows = data.map((r, i) => {
