@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import { Table, FormControl, Modal, Button } from "react-bootstrap";
-import { FaSort, FaChevronDown, FaEye, FaEyeSlash, FaCheckCircle, FaExternalLinkAlt, FaFileExcel, FaCalendarAlt, FaFilter, FaPlus, FaTrash, FaUserPlus } from "react-icons/fa";
+import { FaSort, FaChevronDown, FaEye, FaEyeSlash, FaCheckCircle, FaExternalLinkAlt, FaFileExcel, FaCalendarAlt, FaFilter, FaPlus, FaTrash, FaUserPlus, FaCoins } from "react-icons/fa";
 import { MdBlock, MdCheckCircle, MdDelete, MdClose } from "react-icons/md";
 import GlobalPagination from "../common/GlobalPagination";
 import API from "../../helpers/api";
+import axiosInstance from "../../helpers/api/instance";
 import toast from "react-hot-toast";
 import { IN_STATES } from "../../data/indiaCities";
 import { uploadDocuments } from "../../services/dietitianUploadService";
@@ -453,6 +454,12 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Add Plan Credits modal
+  const [showCredits, setShowCredits]     = useState(false);
+  const [creditsTarget, setCreditsTarget] = useState(null);
+  const [creditsAmount, setCreditsAmount] = useState("");
+  const [addingCredits, setAddingCredits] = useState(false);
+
   // Register dietitian modal
   const [showRegister, setShowRegister] = useState(false);
   const [registerForm, setRegisterForm] = useState(EMPTY_REGISTER);
@@ -521,7 +528,7 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
 
-        const XLSX = await import("xlsx");
+        const { default: ExcelJS } = await import("exceljs");
 
         const formatAvailability = (avail) => {
           if (!avail || typeof avail !== "object") return "—";
@@ -597,22 +604,28 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
           "Last Updated":         formatDate(d.updated_at),
         }));
 
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Dietitians");
-
-        ws["!cols"] = [
-          { wch: 5  }, { wch: 22 }, { wch: 28 }, { wch: 18 },
-          { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
-          { wch: 14 }, { wch: 18 }, { wch: 26 }, { wch: 20 },
-          { wch: 24 }, { wch: 40 }, { wch: 36 }, { wch: 36 },
-          { wch: 50 }, { wch: 12 }, { wch: 12 }, { wch: 10 },
-          { wch: 40 }, { wch: 40 }, { wch: 40 }, { wch: 40 },
-          { wch: 40 }, { wch: 14 }, { wch: 14 },
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet("Dietitians");
+        ws.columns = [
+          { width: 5  }, { width: 22 }, { width: 28 }, { width: 18 },
+          { width: 10 }, { width: 14 }, { width: 14 }, { width: 14 },
+          { width: 14 }, { width: 18 }, { width: 26 }, { width: 20 },
+          { width: 24 }, { width: 40 }, { width: 36 }, { width: 36 },
+          { width: 50 }, { width: 12 }, { width: 12 }, { width: 10 },
+          { width: 40 }, { width: 40 }, { width: 40 }, { width: 40 },
+          { width: 40 }, { width: 14 }, { width: 14 },
         ];
+        ws.addRow(Object.keys(rows[0]));
+        rows.forEach(row => ws.addRow(Object.values(row)));
 
         const dateStr = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, `dietitians_export_${dateStr}.xlsx`);
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = `dietitians_export_${dateStr}.xlsx`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         toast.success(`Exported ${rows.length} dietitians to Excel.`);
       })
       .catch(() => toast.error("Export failed. Please try again."))
@@ -655,6 +668,27 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
       })
       .catch((err) => toast.error(err?.response?.data?.message || "Failed to delete dietitian."))
       .finally(() => setIsDeleting(false));
+  };
+
+  const handleAddCredits = async () => {
+    const amt = Number(creditsAmount);
+    if (!creditsAmount || isNaN(amt) || amt <= 0 || !Number.isInteger(amt)) {
+      toast.error("Please enter a valid whole number amount.");
+      return;
+    }
+    setAddingCredits(true);
+    try {
+      const res = await axiosInstance.post(`admin/dietitians/${creditsTarget.id}/plan-credits`, { amount: amt });
+      toast.success(res?.data?.message || `₹${amt} plan credits added successfully.`);
+      setShowCredits(false);
+      setCreditsAmount("");
+      setCreditsTarget(null);
+      fetchDietitians();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to add credits.");
+    } finally {
+      setAddingCredits(false);
+    }
   };
 
   const clearDateRange = () => { setStartDate(""); setEndDate(""); setCurrentPage(1); };
@@ -1111,6 +1145,16 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
                             </button>
                           )}
 
+                          {/* Add Plan Credits */}
+                          <div
+                            onClick={() => { setCreditsTarget(d); setCreditsAmount(""); setShowCredits(true); }}
+                            title="Add Plan Credits"
+                            style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#fef3c7", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.2s" }}
+                            onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.1)")}
+                            onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}>
+                            <FaCoins style={{ color: "#d97706", fontSize: "14px" }} />
+                          </div>
+
                           {/* Block / Unblock */}
                           <div
                             onClick={() => { if (togglingId !== d.id) handleToggleStatus(d); }}
@@ -1402,6 +1446,42 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
         </Modal.Body>
       </Modal>
 
+      {/* ── Add Plan Credits Modal ── */}
+      <Modal show={showCredits} onHide={() => { if (!addingCredits) { setShowCredits(false); setCreditsAmount(""); setCreditsTarget(null); } }} size="sm" centered>
+        <Modal.Body style={{ padding: "32px 24px", textAlign: "center" }}>
+          <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: "#fef3c7", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+            <FaCoins style={{ color: "#d97706", fontSize: "26px" }} />
+          </div>
+          <h5 style={{ fontWeight: 700, marginBottom: "4px" }}>Add Plan Credits</h5>
+          <p style={{ color: "#6b7280", fontSize: "13px", marginBottom: "20px" }}>
+            Adding credits to <strong>{creditsTarget?.full_name}</strong>
+          </p>
+          <div style={{ position: "relative", marginBottom: "8px" }}>
+            <span style={{ position: "absolute", left: "13px", top: "50%", transform: "translateY(-50%)", fontWeight: 700, color: "#6b7280", fontSize: "15px" }}>₹</span>
+            <input
+              type="number"
+              min={1}
+              value={creditsAmount}
+              onChange={(e) => setCreditsAmount(e.target.value)}
+              placeholder="Enter amount"
+              disabled={addingCredits}
+              style={{ width: "100%", padding: "10px 12px 10px 28px", border: "1px solid #e5e5e5", borderRadius: "10px", fontSize: "15px", fontWeight: 600, outline: "none", textAlign: "center" }}
+            />
+          </div>
+          <p style={{ fontSize: "11px", color: "#9ca3af", marginBottom: "20px" }}>₹50 per 1-week plan · ₹100 per 1-month plan</p>
+          <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
+            <Button variant="outline-secondary" onClick={() => { setShowCredits(false); setCreditsAmount(""); setCreditsTarget(null); }} disabled={addingCredits} style={{ minWidth: "90px", fontWeight: 600 }}>Cancel</Button>
+            <Button
+              onClick={handleAddCredits}
+              disabled={addingCredits || !creditsAmount}
+              style={{ minWidth: "120px", fontWeight: 700, background: "linear-gradient(135deg, #d97706, #f59e0b)", border: "none", display: "flex", alignItems: "center", gap: "6px", justifyContent: "center" }}
+            >
+              <FaCoins size={13} /> {addingCredits ? "Adding…" : "Add Credits"}
+            </Button>
+          </div>
+        </Modal.Body>
+      </Modal>
+
       {/* ── Detail Modal ── */}
       <Modal show={showDetail} onHide={() => setShowDetail(false)} size="lg" centered scrollable>
         <Modal.Header closeButton style={{ background: "#1E8E3E", color: "#fff", borderBottom: "none", padding: "1.25rem 1.75rem" }}>
@@ -1453,6 +1533,7 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
                       { label: "Specialization", value: toList(d.specialization).join(", ") },
                       { label: "Experience", value: d.experience },
                       { label: "Registration No.", value: d.registration_number },
+                      { label: "Plan Credits", value: d.plan_credits != null ? `₹${d.plan_credits}` : "N/A" },
                       { label: "Online", value: d.is_online ? "Online" : "Offline" },
                       { label: "Submitted", value: formatDate(d.created_at) },
                     ].map(({ label, value }) => (
@@ -1581,6 +1662,14 @@ export default function DietitianTable({ apiKey = "dietitianList", showVerify = 
               style={{ background: "#1E8E3E", border: "none", borderRadius: "8px", padding: "8px 20px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}
             >
               <FaCheckCircle /> {verifying ? "Verifying..." : "Verify Dietitian"}
+            </Button>
+          )}
+          {!showVerify && selectedDietitian && (
+            <Button
+              onClick={() => { setShowDetail(false); setCreditsTarget(selectedDietitian); setCreditsAmount(""); setShowCredits(true); }}
+              style={{ background: "linear-gradient(135deg, #d97706, #f59e0b)", border: "none", borderRadius: "8px", padding: "8px 20px", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}
+            >
+              <FaCoins size={14} /> Add Plan Credits
             </Button>
           )}
           <Button variant="secondary" onClick={() => setShowDetail(false)} style={{ borderRadius: "8px", padding: "8px 20px", fontWeight: 600 }}>Close</Button>

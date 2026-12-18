@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   LuUsers, LuStethoscope, LuCalendarCheck, LuIndianRupee,
-  LuFileText,
+  LuFileText, LuBuilding2,
   LuActivity, LuServer, LuDatabase, LuHeadphones,
   LuSalad, LuClock, LuClipboardList, LuCalendar as LuCalendarIcon, LuUserPlus,
 } from "react-icons/lu";
@@ -156,6 +156,53 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
+const REV_CATEGORIES = [
+  { key: "diet_plan",          label: "Diet Plans",         color: "#1E8E3E" },
+  { key: "appointment",        label: "Appointments",       color: "#2563eb" },
+  { key: "courses",            label: "Courses",            color: "#7c3aed" },
+  { key: "dietitian_reg",      label: "Dietitian Reg.",     color: "#d97706" },
+  { key: "gym_reg",            label: "Gym Reg.",           color: "#0d9488" },
+  { key: "dietitian_recharge", label: "Dietitian Recharge", color: "#4f46e5" },
+  { key: "gym_recharge",       label: "Gym Recharge",       color: "#0891b2" },
+];
+
+const RevenueTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  const fmtAmt = (v) => v > 0 ? `₹${Number(v).toLocaleString("en-IN")}` : null;
+  const total = Number(d.value || 0);
+  return (
+    <div style={{
+      background: "#fff", border: "1px solid #e8ede9", borderRadius: "14px",
+      padding: "14px 16px", fontSize: "12px", boxShadow: "0 8px 28px rgba(0,0,0,0.13)",
+      minWidth: "210px",
+    }}>
+      <p style={{ margin: "0 0 10px", fontWeight: 700, color: "#111", fontSize: "13px", borderBottom: "1px solid #f0f4f1", paddingBottom: "8px" }}>
+        {label}
+      </p>
+      <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+        {REV_CATEGORIES.map(cat => {
+          const val = d[cat.key];
+          if (!val) return null;
+          return (
+            <div key={cat.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "14px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: cat.color, flexShrink: 0 }} />
+                <span style={{ color: "#666", fontSize: "11px" }}>{cat.label}</span>
+              </div>
+              <span style={{ fontWeight: 700, color: "#111", fontSize: "11px" }}>{fmtAmt(val)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ borderTop: "1px solid #f0f4f1", marginTop: "10px", paddingTop: "9px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ fontWeight: 700, color: "#555", fontSize: "12px" }}>Total</span>
+        <span style={{ fontWeight: 800, color: "#1E8E3E", fontSize: "13px" }}>₹{total.toLocaleString("en-IN")}</span>
+      </div>
+    </div>
+  );
+};
+
 const Skeleton = ({ w = "100%", h = "18px", radius = "6px" }) => (
   <div style={{ width: w, height: h, borderRadius: radius, background: "linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite" }} />
 );
@@ -170,6 +217,7 @@ const Dashboard = () => {
   const [statsLoading, setStatsLoading] = useState(true);
   const [totalUsers, setTotalUsers] = useState(null);
   const [totalDietitians, setTotalDietitians] = useState(null);
+  const [totalGymOwners, setTotalGymOwners] = useState(null);
   const [totalConsultations, setTotalConsultations] = useState(null);
   const [totalRevenue, setTotalRevenue] = useState(null);
   const [planCounts, setPlanCounts] = useState({ 1: null, 2: null, 3: null, total: null });
@@ -316,6 +364,7 @@ const Dashboard = () => {
         if (!d) return;
         setTotalUsers(d.totalUsers ?? null);
         setTotalDietitians(d.totalDietitians ?? null);
+        setTotalGymOwners(d.totalGymOwners ?? null);
         setTotalConsultations(d.totalConsultations ?? null);
         setTotalRevenue(d.totalRevenue ?? null);
         const byPlan = d.dietChartRequests?.byPlan || {};
@@ -341,7 +390,17 @@ const Dashboard = () => {
         if (!d) return;
         setRevTotal(d.total ?? null);
         setRevChange(d.change ?? null);
-        setRevenueData((d.data || []).map(p => ({ label: p.label, value: p.revenue })));
+        setRevenueData((d.data || []).map(p => ({
+          label:              p.label,
+          value:              p.revenue,
+          diet_plan:          p.diet_plan          ?? 0,
+          appointment:        p.appointment        ?? 0,
+          dietitian_reg:      p.dietitian_reg      ?? 0,
+          gym_reg:            p.gym_reg            ?? 0,
+          dietitian_recharge: p.dietitian_recharge ?? 0,
+          gym_recharge:       p.gym_recharge       ?? 0,
+          courses:            p.courses            ?? 0,
+        })));
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setRevenueLoading(false); });
@@ -406,6 +465,7 @@ const Dashboard = () => {
   const statCards = [
     { label: "Total Users",         value: fmtNum(totalUsers),        ...getChange("totalUsers"),        icon: LuUsers,         color: "#1E8E3E", bg: "#e8f5ee" },
     { label: "Dietitians",          value: fmtNum(totalDietitians),   ...getChange("totalDietitians"),   icon: LuStethoscope,   color: "#3b82f6", bg: "#eff6ff" },
+    { label: "Gym Owners",          value: fmtNum(totalGymOwners),    ...getChange("totalGymOwners"),    icon: LuBuilding2,     color: "#0d9488", bg: "#f0fdfa" },
     { label: "Consultations",       value: fmtNum(totalConsultations),...getChange("totalConsultations"), icon: LuCalendarCheck, color: "#7c3aed", bg: "#faf5ff" },
     { label: "Revenue",             value: fmtRupees(totalRevenue),   ...getChange("totalRevenue"),      icon: LuIndianRupee,   color: "#f97316", bg: "#fff7ed" },
     { label: "Diet Chart Requests", value: fmtNum(planCounts.total),  ...getChange("dietChartRequests"), icon: LuClipboardList, color: "#0891b2", bg: "#ecfeff" },
@@ -506,7 +566,7 @@ const Dashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#aaa" }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: "#aaa" }} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `₹${(v/1000).toFixed(0)}K` : `₹${v}`} />
-                  <Tooltip content={<CustomTooltip />} />
+                  <Tooltip content={<RevenueTooltip />} />
                   <Area type="monotone" dataKey="value" stroke="#1E8E3E" strokeWidth={2.5}
                     fill="url(#revGrad)" dot={{ fill: "#1E8E3E", r: 4, strokeWidth: 0 }}
                     activeDot={{ r: 6, fill: "#1E8E3E" }} />
@@ -608,10 +668,11 @@ const Dashboard = () => {
         <RecentDietRequests dateRange={dateRange} />
       </div>
 
-      {/* ── Row 2b: Recent Appointments | Recent Dietitian Registrations | Appointment Overview ── */}
+      {/* ── Row 2b: Recent Appointments | Dietitian Regs | Gym Regs | Appointment Overview ── */}
       <div className="dash-row2b" style={{ display: "grid", gap: "14px", marginBottom: "18px" }}>
         <RecentAppointments dateRange={dateRange} />
         <RecentRegistrations dateRange={dateRange} />
+        <RecentGymRegistrations dateRange={dateRange} />
         <AppointmentOverview dateRange={dateRange} />
       </div>
 
@@ -758,15 +819,16 @@ const Dashboard = () => {
 
       <style>{`
         @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-        .dash-top-grid    { grid-template-columns: repeat(5, 1fr); }
+        .dash-top-grid    { grid-template-columns: repeat(6, 1fr); }
         .dash-row2        { grid-template-columns: 1.3fr 1fr 1fr; }
-        .dash-row2b       { grid-template-columns: 1fr 1fr 1fr; }
+        .dash-row2b       { grid-template-columns: 1fr 1fr 1fr 1fr; }
         .dash-row3        { grid-template-columns: 1fr 1fr; }
         .dash-system-grid { grid-template-columns: repeat(4, 1fr); }
 
         @media (max-width: 1280px) {
           .dash-top-grid    { grid-template-columns: repeat(3, 1fr) !important; }
           .dash-row2        { grid-template-columns: 1fr !important; }
+          .dash-row2b       { grid-template-columns: 1fr 1fr !important; }
           .dash-system-grid { grid-template-columns: repeat(2, 1fr) !important; }
         }
         @media (max-width: 900px) {
@@ -1214,6 +1276,100 @@ function RecentRegistrations({ dateRange }) {
                   <span style={{
                     fontSize: "10px", fontWeight: 700, color: "#7c3aed",
                     background: "#f3e8ff", borderRadius: "6px", padding: "2px 8px",
+                  }}>Paid</span>
+                  {r.amount != null && (
+                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#16a34a" }}>
+                      ₹{Number(r.amount).toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Recent Gym Owner Registrations — paid only ────────────────────────────────
+function RecentGymRegistrations({ dateRange }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    const dp = dateRange?.from && dateRange?.to ? `&from=${dateRange.from}&to=${dateRange.to}` : "";
+    API.apiGet("dashboardRecentGymRegistrations", `?limit=5${dp}`)
+      .then(res => setItems(res?.data?.data?.registrations || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [dateRange]);
+
+  return (
+    <Card>
+      <SectionHeader title="Recent Gym Registrations" actionLabel="View All"
+        action={() => window.location.href = "/dashboard/earnings?tab=gym_registration"} />
+
+      {loading ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          {[...Array(5)].map((_, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", borderRadius: "10px", border: "1px solid #f0f4f1" }}>
+              <Skeleton w="34px" h="34px" radius="50%" />
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
+                <Skeleton w="60%" h="13px" />
+                <Skeleton w="40%" h="11px" />
+              </div>
+              <Skeleton w="60px" h="22px" radius="6px" />
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div style={{ textAlign: "center", padding: "30px 0", color: "#aaa" }}>
+          <LuUserPlus size={32} style={{ marginBottom: "8px", opacity: 0.4 }} />
+          <p style={{ margin: 0, fontSize: "13px" }}>No paid gym registrations found</p>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {items.map((r) => {
+            const initials = (r.name || "?").split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
+            return (
+              <div key={r.id} style={{
+                display: "flex", alignItems: "center", gap: "11px",
+                padding: "10px 12px", borderRadius: "10px",
+                border: "1px solid #f0f4f1", background: "#fafcfa",
+              }}>
+                <div style={{
+                  width: "34px", height: "34px", borderRadius: "50%", flexShrink: 0,
+                  background: "linear-gradient(135deg,#0d9488,#2dd4bf)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#fff" }}>{initials}</span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 600, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {r.name || "—"}
+                  </p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "10px", color: "#888", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {r.email || "—"}
+                    </span>
+                    {r.phone && <><span style={{ fontSize: "10px", color: "#ccc" }}>·</span><span style={{ fontSize: "10px", color: "#888" }}>{r.phone}</span></>}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px" }}>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                    </span>
+                    <span style={{ fontSize: "10px", color: "#ccc" }}>·</span>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : ""}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "3px", flexShrink: 0 }}>
+                  <span style={{
+                    fontSize: "10px", fontWeight: 700, color: "#0d9488",
+                    background: "#ccfbf1", borderRadius: "6px", padding: "2px 8px",
                   }}>Paid</span>
                   {r.amount != null && (
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "#16a34a" }}>

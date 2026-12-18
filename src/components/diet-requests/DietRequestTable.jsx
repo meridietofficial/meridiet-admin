@@ -241,7 +241,7 @@ export default function DietRequestTable({ activeTab, onTabChange, onStatsChange
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
 
-        const XLSX = await import("xlsx");
+        const { default: ExcelJS } = await import("exceljs");
 
         const isPaid = activeTab === "paid";
         const rows = data.map((r, i) => {
@@ -266,15 +266,22 @@ export default function DietRequestTable({ activeTab, onTabChange, onStatsChange
           return row;
         });
 
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, isPaid ? "Paid Plans" : "Unpaid Requests");
-        const colWidthsPaid  = [5, 22, 26, 16, 14, 24, 14, 14, 14, 14, 14, 16, 16];
+        const colWidthsPaid   = [5, 22, 26, 16, 14, 24, 14, 14, 14, 14, 14, 16, 16];
         const colWidthsUnpaid = [5, 22, 26, 16, 14, 24, 14, 14, 14, 14, 14];
-        ws["!cols"] = (isPaid ? colWidthsPaid : colWidthsUnpaid).map((w) => ({ wch: w }));
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet(isPaid ? "Paid Plans" : "Unpaid Requests");
+        ws.columns = (isPaid ? colWidthsPaid : colWidthsUnpaid).map(w => ({ width: w }));
+        ws.addRow(Object.keys(rows[0]));
+        rows.forEach(row => ws.addRow(Object.values(row)));
 
         const dateStr = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, `diet_${activeTab}_${dateStr}.xlsx`);
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = `diet_${activeTab}_${dateStr}.xlsx`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         toast.success(`Exported ${rows.length} records to Excel.`);
       })
       .catch(() => toast.error("Export failed. Please try again."))

@@ -13,6 +13,7 @@ const apiKeys = {
   toggleDietitianStatus: "admin/toggle-block-dietitian",
   deleteDietitian: "admin/delete-dietitian",
   registerDietitian: "admin/dietitians/register",
+  dietitianPlanCredits: "admin/dietitians",
   //diet chart requests
   dietFormRequests: "admin/diet-form-requests",
   dietFormPreview: "admin/diet-form-requests", // usage: apiGet("dietFormPreview", `/${id}/preview`)
@@ -25,6 +26,7 @@ const apiKeys = {
   dashboardAppointmentStats: "admin/dashboard-appointment-stats",
   dashboardRecentAppointments: "admin/dashboard-recent-appointments",
   dashboardRecentRegistrations: "admin/dashboard-recent-registrations",
+  dashboardRecentGymRegistrations: "admin/dashboard-recent-gym-registrations",
   dashboardExport: "admin/dashboard-export",
   systemOverview: "admin/system-overview",
 

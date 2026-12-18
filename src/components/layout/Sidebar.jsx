@@ -3,7 +3,7 @@ import { Nav } from "react-bootstrap";
 import { useRouter } from "../../helpers/useRouter";
 import styles from "../../stylesheets/layout.module.scss";
 import Logout from "../auth/Logout";
-import { LuLayoutDashboard, LuUsers, LuSettings2, LuLogOut, LuStethoscope, LuClipboardList, LuSalad, LuFlaskConical, LuTicket, LuBrainCircuit, LuCalendarDays, LuReceipt, LuBookOpen, LuChevronDown, LuSparkles, LuTarget, LuHeartPulse, LuAlertCircle, LuUtensilsCrossed, LuStethoscope as LuMedical, LuMailOpen, LuTrendingUp, LuBriefcase, LuUserCheck, LuScrollText } from "react-icons/lu";
+import { LuLayoutDashboard, LuUsers, LuSettings2, LuLogOut, LuStethoscope, LuClipboardList, LuSalad, LuFlaskConical, LuTicket, LuBrainCircuit, LuCalendarDays, LuReceipt, LuBookOpen, LuChevronDown, LuSparkles, LuTarget, LuHeartPulse, LuAlertCircle, LuUtensilsCrossed, LuStethoscope as LuMedical, LuMailOpen, LuTrendingUp, LuBriefcase, LuUserCheck, LuScrollText, LuBuilding2 } from "react-icons/lu";
 import { useLoader } from "../../constants/LoaderContext";
 import { getLoggedInUser } from "../../helpers/auth";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,6 +51,7 @@ const Sidebar = ({ onNavClick }) => {
     { href: "/dashboard/user-management", icon: LuUsers, label: "User Management" },
     { href: "/dashboard/dietitian-requests", icon: LuClipboardList, label: "Dietitian Requests" },
     { href: "/dashboard/dietitian-management", icon: LuStethoscope, label: "Dietitians" },
+    { href: "/dashboard/gym-owner-management", icon: LuBuilding2,   label: "Gym Owners" },
     { href: "/dashboard/ai-diet-plans", icon: LuBrainCircuit, label: "Diet Chart Requests" },
     { href: "/dashboard/diet-chart-requests", icon: LuSalad, label: "Diet Charts" },
   ];

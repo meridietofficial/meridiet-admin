@@ -40,6 +40,7 @@ const Earnings              = lazy(() => import("./pages/dashboard/Earnings"));
 const Career                = lazy(() => import("./pages/dashboard/Career"));
 const OfflineAppointments   = lazy(() => import("./pages/dashboard/OfflineAppointments"));
 const OfflineDietCharts     = lazy(() => import("./pages/dashboard/OfflineDietCharts"));
+const GymOwnerManagement    = lazy(() => import("./pages/dashboard/GymOwnerManagement"));
 const DietitianPlanView     = lazy(() => import("./pages/dashboard/DietitianPlanView"));
 
 const LoaderHandler = () => {
@@ -84,6 +85,7 @@ function App() {
                 <Route path="dietitian-requests" element={<DietitianRequests />} />
                 <Route path="diet-chart-requests" element={<DietChartRequests />} />
                 <Route path="dietitian-management" element={<DietitianManagement />} />
+                <Route path="gym-owner-management" element={<GymOwnerManagement />} />
                 <Route path="setting" element={<Setting />} />
                 <Route path="diet-plan/:id" element={<DietPlanPage />} />
                 <Route path="ai-diet-plans" element={<AIDietPlans />} />

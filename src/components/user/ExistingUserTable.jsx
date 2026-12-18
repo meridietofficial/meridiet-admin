@@ -143,7 +143,7 @@ export default function ExistingUserTable({ onStatsChange }) {
         const data = res?.data?.data || [];
         if (!data.length) { toast.error("No data to export."); return; }
 
-        const XLSX = await import("xlsx");
+        const { default: ExcelJS } = await import("exceljs");
         const rows = data.map((u, i) => ({
           "#": i + 1,
           "Name": u.full_name || "N/A",
@@ -154,15 +154,20 @@ export default function ExistingUserTable({ onStatsChange }) {
           "Joined": formatDate(u.created_at),
         }));
 
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Users");
-
-        // Column widths
-        ws["!cols"] = [{ wch: 5 }, { wch: 22 }, { wch: 28 }, { wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 14 }];
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet("Users");
+        ws.columns = [{ width: 5 }, { width: 22 }, { width: 28 }, { width: 18 }, { width: 12 }, { width: 10 }, { width: 14 }];
+        ws.addRow(Object.keys(rows[0]));
+        rows.forEach(row => ws.addRow(Object.values(row)));
 
         const dateStr = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, `users_export_${dateStr}.xlsx`);
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = `users_export_${dateStr}.xlsx`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         toast.success(`Exported ${rows.length} users to Excel.`);
       })
       .catch(() => toast.error("Export failed. Please try again."))

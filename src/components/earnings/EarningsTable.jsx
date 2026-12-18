@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Table } from "react-bootstrap";
 import { FaSearch, FaTimes, FaFilter } from "react-icons/fa";
-import { LuChevronDown, LuX, LuTrendingUp, LuUsers, LuCalendarDays, LuBookOpen, LuStethoscope, LuSalad } from "react-icons/lu";
+import { LuChevronDown, LuX, LuTrendingUp, LuCalendarDays, LuBookOpen, LuStethoscope, LuSalad, LuWallet, LuBuilding2 } from "react-icons/lu";
 import GlobalPagination from "../common/GlobalPagination";
 import earningsService from "../../services/earningsService";
 import toast from "react-hot-toast";
@@ -158,10 +158,13 @@ function SummaryCard({ label, value, color = "#1E8E3E", sub }) {
 
 // ── Mode config ───────────────────────────────────────────────────────────────
 const MODES = [
-  { value: "diet_plans",     label: "Diet Plans",     icon: LuTrendingUp,  color: "#1E8E3E" },
-  { value: "appointments",   label: "Appointments",   icon: LuCalendarDays, color: "#2563eb" },
-  { value: "registrations",  label: "Registrations",  icon: LuStethoscope, color: "#d97706" },
-  { value: "courses",        label: "Courses",        icon: LuBookOpen,    color: "#7c3aed" },
+  { value: "diet_plans",             label: "Diet Plans",          icon: LuTrendingUp,  color: "#1E8E3E" },
+  { value: "appointments",           label: "Appointments",        icon: LuCalendarDays, color: "#2563eb" },
+  { value: "courses",                label: "Courses",             icon: LuBookOpen,    color: "#7c3aed" },
+  { value: "dietitian_registration", label: "Dietitian Reg.",      icon: LuStethoscope, color: "#d97706" },
+  { value: "gym_registration",       label: "Gym Reg.",            icon: LuBuilding2,   color: "#0d9488" },
+  { value: "dietitian_recharge",     label: "Dietitian Recharge",  icon: LuWallet,      color: "#4f46e5" },
+  { value: "gym_recharge",           label: "Gym Recharge",        icon: LuWallet,      color: "#0891b2" },
 ];
 
 const STATUS_OPTIONS_BASE = [
@@ -178,7 +181,7 @@ const STATUS_OPTIONS_APT = [
   { value: "refunded", label: "Refunded" },
 ];
 
-const VALID_MODES = ["diet_plans", "appointments", "registrations", "courses"];
+const VALID_MODES = ["diet_plans", "appointments", "dietitian_registration", "gym_registration", "courses", "dietitian_recharge", "gym_recharge"];
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function EarningsTable() {
@@ -197,6 +200,7 @@ export default function EarningsTable() {
   const [summary, setSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [total, setTotal] = useState(0);
+  const [markingPaid, setMarkingPaid] = useState(null); // composite key: "type-id"
 
   const LIMIT = 10;
   const totalPages = Math.ceil(total / LIMIT);
@@ -234,8 +238,31 @@ export default function EarningsTable() {
     searchTimer.current = setTimeout(() => { setSearch(val); setPage(1); }, 500);
   };
 
+  const handleMarkPaid = async (t) => {
+    const isGym = t.type === "gym_owner";
+    const confirmMsg = isGym
+      ? `Mark payment as received manually for ${t.name}?\n\nThis will:\n• Mark status → paid\n• Activate gym owner subscription`
+      : `Mark payment as received manually for ${t.name}?\n\nThis will:\n• Mark status → paid\n• Activate dietitian subscription\n• Credit 500 plan credits`;
+    if (!window.confirm(confirmMsg)) return;
+    setMarkingPaid(`${t.type}-${t.id}`);
+    try {
+      if (isGym) {
+        await earningsService.markGymOwnerRegistrationPaid(t.id);
+      } else {
+        await earningsService.markRegistrationPaid(t.id);
+      }
+      toast.success(`Payment marked as received for ${t.name}`);
+      setTransactions((prev) => prev.map((r) => r.id === t.id && r.type === t.type ? { ...r, status: "paid", razorpay_payment_id: "manual_admin_completion", payment_verified_at: new Date().toISOString() } : r));
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to mark payment");
+    } finally {
+      setMarkingPaid(null);
+    }
+  };
+
   const activeMode = MODES.find((m) => m.value === mode);
   const statusOptions = mode === "appointments" ? STATUS_OPTIONS_APT : STATUS_OPTIONS_BASE;
+  const accentColor = activeMode?.color || "#1E8E3E";
 
   // ── Summary cards ─────────────────────────────────────────────────────────
   const renderSummary = () => {
@@ -258,12 +285,20 @@ export default function EarningsTable() {
         <SummaryCard label="Refunded" value={summary.refunded_count ?? "—"} color="#ef4444" sub="sessions" />
       </div>
     );
-    if (mode === "registrations") return (
+    if (mode === "dietitian_registration") return (
       <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "24px" }}>
         <SummaryCard label="Total Revenue" value={fmt(summary.total_revenue)} color="#d97706" />
         <SummaryCard label="Paid" value={summary.paid_count ?? "—"} color="#16a34a" sub="dietitians" />
         <SummaryCard label="Pending" value={summary.pending_count ?? "—"} color="#d97706" sub="dietitians" />
         <SummaryCard label="Failed" value={summary.failed_count ?? "—"} color="#ef4444" sub="dietitians" />
+      </div>
+    );
+    if (mode === "gym_registration") return (
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "24px" }}>
+        <SummaryCard label="Total Revenue" value={fmt(summary.total_revenue)} color="#0d9488" />
+        <SummaryCard label="Paid" value={summary.paid_count ?? "—"} color="#16a34a" sub="gyms" />
+        <SummaryCard label="Pending" value={summary.pending_count ?? "—"} color="#d97706" sub="gyms" />
+        <SummaryCard label="Failed" value={summary.failed_count ?? "—"} color="#ef4444" sub="gyms" />
       </div>
     );
     if (mode === "courses") return (
@@ -272,6 +307,24 @@ export default function EarningsTable() {
         <SummaryCard label="Paid (Full)" value={summary.paid_count ?? "—"} color="#16a34a" sub="enrollments" />
         <SummaryCard label="EMI Partial" value={summary.pending_count ?? "—"} color="#2563eb" sub="enrollments" />
         <SummaryCard label="Failed" value={summary.failed_count ?? "—"} color="#ef4444" sub="enrollments" />
+      </div>
+    );
+    if (mode === "dietitian_recharge") return (
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "24px" }}>
+        <SummaryCard label="Total Revenue" value={fmt(summary.total_revenue)} color="#4f46e5" />
+        <SummaryCard label="Credits Sold" value={Number(summary.total_credits_sold ?? 0).toLocaleString("en-IN")} color="#4f46e5" sub="plan credits" />
+        <SummaryCard label="Paid" value={summary.paid_count ?? "—"} color="#16a34a" sub="recharges" />
+        <SummaryCard label="Pending" value={summary.pending_count ?? "—"} color="#d97706" sub="recharges" />
+        <SummaryCard label="Failed" value={summary.failed_count ?? "—"} color="#ef4444" sub="recharges" />
+      </div>
+    );
+    if (mode === "gym_recharge") return (
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "24px" }}>
+        <SummaryCard label="Total Revenue" value={fmt(summary.total_revenue)} color="#0891b2" />
+        <SummaryCard label="Credits Sold" value={Number(summary.total_credits_sold ?? 0).toLocaleString("en-IN")} color="#0891b2" sub="plan credits" />
+        <SummaryCard label="Paid" value={summary.paid_count ?? "—"} color="#16a34a" sub="recharges" />
+        <SummaryCard label="Pending" value={summary.pending_count ?? "—"} color="#d97706" sub="recharges" />
+        <SummaryCard label="Failed" value={summary.failed_count ?? "—"} color="#ef4444" sub="recharges" />
       </div>
     );
     return null;
@@ -293,8 +346,11 @@ export default function EarningsTable() {
       { label: "Payment ID" },
       { label: "Date" },
     ].map((c) => <TH key={c.label} style={c.style}>{c.label}</TH>);
-    if (mode === "registrations") return ["S.No", "Dietitian", "Phone", "Amount", "Status", "Order ID", "Payment ID", "Verified At", "Date"].map((c) => <TH key={c}>{c}</TH>);
+    if (mode === "dietitian_registration") return ["S.No", "Dietitian", "Phone", "Amount", "Status", "Order ID", "Payment ID", "Verified At", "Date", "Action"].map((c) => <TH key={c}>{c}</TH>);
+    if (mode === "gym_registration")       return ["S.No", "Gym",       "Phone", "Amount", "Status", "Order ID", "Payment ID", "Verified At", "Date", "Action"].map((c) => <TH key={c}>{c}</TH>);
     if (mode === "courses") return ["S.No", "Name", "Email", "Phone", "Amount Paid", "Plan", "Status", "Order ID", "Payment ID", "Verified At", "Date"].map((c) => <TH key={c}>{c}</TH>);
+    if (mode === "dietitian_recharge") return ["S.No", "Dietitian", "Phone", "Amount", "Credits", "Status", "Order ID", "Payment ID", "Verified At", "Date"].map((c) => <TH key={c}>{c}</TH>);
+    if (mode === "gym_recharge")       return ["S.No", "Gym",       "Phone", "Amount", "Credits", "Status", "Order ID", "Payment ID", "Verified At", "Date"].map((c) => <TH key={c}>{c}</TH>);
     return null;
   };
 
@@ -371,7 +427,7 @@ export default function EarningsTable() {
         <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
       </TR>
     );
-    if (mode === "registrations") return (
+    if (mode === "dietitian_registration") return (
       <TR key={t.id} index={i}>
         <TD style={{ fontWeight: 700, color: "#d97706", fontSize: "13px" }}>{sno}</TD>
         <TD><UserCell name={t.name} email={t.email} /></TD>
@@ -382,6 +438,37 @@ export default function EarningsTable() {
         <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_payment_id || "—"}</TD>
         <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDateTime(t.payment_verified_at)}</TD>
         <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
+        <TD>
+          {(t.status === "pending" || t.status === "failed") ? (
+            <button onClick={() => handleMarkPaid({ ...t, type: "dietitian" })} disabled={markingPaid === `dietitian-${t.id}`}
+              style={{ height: "32px", borderRadius: "8px", background: markingPaid === `dietitian-${t.id}` ? "#f3f4f6" : "#fffbeb", border: `1px solid ${markingPaid === `dietitian-${t.id}` ? "#e5e7eb" : "#fde68a"}`, padding: "0 12px", cursor: "pointer", fontSize: "12px", fontWeight: 700, color: markingPaid === `dietitian-${t.id}` ? "#9ca3af" : "#d97706", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "5px" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#d97706"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "#d97706"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#fffbeb"; e.currentTarget.style.color = "#d97706"; e.currentTarget.style.borderColor = "#fde68a"; }}
+            >{markingPaid === `dietitian-${t.id}` ? "Processing..." : "Payment Received"}</button>
+          ) : <span style={{ fontSize: "11px", color: "#d1d5db" }}>—</span>}
+        </TD>
+      </TR>
+    );
+    if (mode === "gym_registration") return (
+      <TR key={t.id} index={i}>
+        <TD style={{ fontWeight: 700, color: "#0d9488", fontSize: "13px" }}>{sno}</TD>
+        <TD><UserCell name={t.name} email={t.email} /></TD>
+        <TD style={{ fontSize: "12px", color: "#374151", fontWeight: 500 }}>{t.phone || "—"}</TD>
+        <TD style={{ fontWeight: 800, color: "#0d9488", fontSize: "14px" }}>{fmt(t.amount)}</TD>
+        <TD><StatusBadge status={t.status} /></TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_order_id || "—"}</TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_payment_id || "—"}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDateTime(t.payment_verified_at)}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
+        <TD>
+          {(t.status === "pending" || t.status === "failed") ? (
+            <button onClick={() => handleMarkPaid({ ...t, type: "gym_owner" })} disabled={markingPaid === `gym-${t.id}`}
+              style={{ height: "32px", borderRadius: "8px", background: markingPaid === `gym-${t.id}` ? "#f3f4f6" : "#f0fdfa", border: `1px solid ${markingPaid === `gym-${t.id}` ? "#e5e7eb" : "#99f6e4"}`, padding: "0 12px", cursor: "pointer", fontSize: "12px", fontWeight: 700, color: markingPaid === `gym-${t.id}` ? "#9ca3af" : "#0d9488", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "5px" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#0d9488"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "#0d9488"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#f0fdfa"; e.currentTarget.style.color = "#0d9488"; e.currentTarget.style.borderColor = "#99f6e4"; }}
+            >{markingPaid === `gym-${t.id}` ? "Processing..." : "Payment Received"}</button>
+          ) : <span style={{ fontSize: "11px", color: "#d1d5db" }}>—</span>}
+        </TD>
       </TR>
     );
     if (mode === "courses") return (
@@ -410,10 +497,38 @@ export default function EarningsTable() {
         <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
       </TR>
     );
+    if (mode === "dietitian_recharge") return (
+      <TR key={t.id} index={i}>
+        <TD style={{ fontWeight: 700, color: "#4f46e5", fontSize: "13px" }}>{sno}</TD>
+        <TD><UserCell name={t.name} email={t.email} /></TD>
+        <TD style={{ fontSize: "12px", color: "#374151", fontWeight: 500 }}>{t.phone || "—"}</TD>
+        <TD style={{ fontWeight: 800, color: "#4f46e5", fontSize: "14px" }}>{fmt(t.amount)}</TD>
+        <TD style={{ fontWeight: 600, color: "#374151", fontSize: "13px" }}>{Number(t.credits_added).toLocaleString("en-IN")}</TD>
+        <TD><StatusBadge status={t.status} /></TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_order_id || "—"}</TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_payment_id || "—"}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDateTime(t.payment_verified_at)}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
+      </TR>
+    );
+    if (mode === "gym_recharge") return (
+      <TR key={t.id} index={i}>
+        <TD style={{ fontWeight: 700, color: "#0891b2", fontSize: "13px" }}>{sno}</TD>
+        <TD><UserCell name={t.name} email={t.email} /></TD>
+        <TD style={{ fontSize: "12px", color: "#374151", fontWeight: 500 }}>{t.phone || "—"}</TD>
+        <TD style={{ fontWeight: 800, color: "#0891b2", fontSize: "14px" }}>{fmt(t.amount)}</TD>
+        <TD style={{ fontWeight: 600, color: "#374151", fontSize: "13px" }}>{Number(t.credits_added).toLocaleString("en-IN")}</TD>
+        <TD><StatusBadge status={t.status} /></TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_order_id || "—"}</TD>
+        <TD style={{ fontFamily: "monospace", fontSize: "11px", color: "#6b7280" }}>{t.razorpay_payment_id || "—"}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDateTime(t.payment_verified_at)}</TD>
+        <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{fmtDate(t.created_at)}</TD>
+      </TR>
+    );
     return null;
   };
 
-  const minTableWidth = { diet_plans: "1000px", appointments: "1250px", registrations: "1050px", courses: "1000px" }[mode] || "900px";
+  const minTableWidth = { diet_plans: "1000px", appointments: "1250px", dietitian_registration: "1100px", gym_registration: "1100px", courses: "1000px", dietitian_recharge: "1050px", gym_recharge: "1050px" }[mode] || "900px";
 
   return (
     <div>
@@ -466,7 +581,7 @@ export default function EarningsTable() {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 4px", fontSize: "13px", color: "#888", marginTop: "4px" }}>
               <span>Showing <strong style={{ color: "#111827" }}>{transactions.length}</strong> of <strong style={{ color: "#111827" }}>{total}</strong></span>
-              <span style={{ background: "#f0f9f3", padding: "4px 14px", borderRadius: "20px", fontWeight: 500, color: activeMode?.color || "#1E8E3E" }}>Page {page} of {totalPages || 1}</span>
+              <span style={{ background: "#f9fafb", padding: "4px 14px", borderRadius: "20px", fontWeight: 500, color: accentColor }}>Page {page} of {totalPages || 1}</span>
             </div>
             {totalPages > 1 && <GlobalPagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
           </>
