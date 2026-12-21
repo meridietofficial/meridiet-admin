@@ -41,6 +41,7 @@ const Career                = lazy(() => import("./pages/dashboard/Career"));
 const OfflineAppointments   = lazy(() => import("./pages/dashboard/OfflineAppointments"));
 const OfflineDietCharts     = lazy(() => import("./pages/dashboard/OfflineDietCharts"));
 const GymOwnerManagement    = lazy(() => import("./pages/dashboard/GymOwnerManagement"));
+const FranchiseEnquiriesPage = lazy(() => import("./pages/dashboard/FranchiseEnquiries"));
 const DietitianPlanView     = lazy(() => import("./pages/dashboard/DietitianPlanView"));
 
 const LoaderHandler = () => {
@@ -109,6 +110,7 @@ function App() {
                 <Route path="broadcast-email" element={<BroadcastEmailPage />} />
                 <Route path="earnings" element={<Earnings />} />
                 <Route path="career" element={<Career />} />
+                <Route path="franchise-enquiries" element={<FranchiseEnquiriesPage />} />
               </Route>
             </Routes>
             </Suspense>

@@ -3,7 +3,7 @@ import { Nav } from "react-bootstrap";
 import { useRouter } from "../../helpers/useRouter";
 import styles from "../../stylesheets/layout.module.scss";
 import Logout from "../auth/Logout";
-import { LuLayoutDashboard, LuUsers, LuSettings2, LuLogOut, LuStethoscope, LuClipboardList, LuSalad, LuFlaskConical, LuTicket, LuBrainCircuit, LuCalendarDays, LuReceipt, LuBookOpen, LuChevronDown, LuSparkles, LuTarget, LuHeartPulse, LuAlertCircle, LuUtensilsCrossed, LuStethoscope as LuMedical, LuMailOpen, LuTrendingUp, LuBriefcase, LuUserCheck, LuScrollText, LuBuilding2 } from "react-icons/lu";
+import { LuLayoutDashboard, LuUsers, LuSettings2, LuLogOut, LuStethoscope, LuClipboardList, LuSalad, LuFlaskConical, LuTicket, LuBrainCircuit, LuCalendarDays, LuReceipt, LuBookOpen, LuChevronDown, LuSparkles, LuTarget, LuHeartPulse, LuAlertCircle, LuUtensilsCrossed, LuStethoscope as LuMedical, LuMailOpen, LuTrendingUp, LuBriefcase, LuUserCheck, LuScrollText, LuBuilding2, LuStore } from "react-icons/lu";
 import { useLoader } from "../../constants/LoaderContext";
 import { getLoggedInUser } from "../../helpers/auth";
 import { motion, AnimatePresence } from "framer-motion";
@@ -67,6 +67,7 @@ const Sidebar = ({ onNavClick }) => {
     { href: "/dashboard/broadcast-email", icon: LuMailOpen, label: "Broadcast Email" },
     { href: "/dashboard/earnings", icon: LuTrendingUp, label: "Earnings" },
     { href: "/dashboard/career", icon: LuBriefcase, label: "Career" },
+    { href: "/dashboard/franchise-enquiries", icon: LuStore, label: "Franchise" },
     { href: "/dashboard/setting", icon: LuSettings2, label: "Settings" },
   ];
 
