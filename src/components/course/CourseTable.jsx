@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Table, Modal } from "react-bootstrap";
 import { FaEye, FaSearch, FaTimes, FaFilter, FaEdit, FaTrash, FaPlus, FaToggleOn, FaToggleOff } from "react-icons/fa";
 import { LuBookOpen, LuChevronDown, LuX, LuMail, LuPhone, LuIndianRupee, LuUsers, LuMessageSquare, LuTrendingUp, LuCheckCircle, LuClock, LuXCircle, LuArrowRight } from "react-icons/lu";
@@ -104,11 +104,11 @@ function InfoRow({ label, value, mono }) {
   );
 }
 
-function TH({ children }) {
-  return <th style={{ background: "#1E8E3E", color: "#fff", fontWeight: 600, fontSize: "13px", padding: "14px 16px", whiteSpace: "nowrap", borderBottom: "2px solid #166C31", letterSpacing: "0.3px" }}>{children}</th>;
+function TH({ children, w, center }) {
+  return <th style={{ background: "#1E8E3E", color: "#fff", fontWeight: 600, fontSize: "13px", padding: "12px 14px", whiteSpace: "nowrap", borderBottom: "2px solid #166C31", letterSpacing: "0.3px", width: w, textAlign: center ? "center" : "left" }}>{children}</th>;
 }
-function TD({ children, style }) {
-  return <td style={{ padding: "12px 16px", verticalAlign: "middle", ...style }}>{children}</td>;
+function TD({ children, style, truncate }) {
+  return <td style={{ padding: "11px 14px", verticalAlign: "middle", overflow: truncate ? "hidden" : undefined, textOverflow: truncate ? "ellipsis" : undefined, whiteSpace: truncate ? "nowrap" : undefined, maxWidth: 0, ...style }}>{children}</td>;
 }
 function TR({ children, index }) {
   return (
@@ -215,9 +215,21 @@ const ENQUIRY_NEXT_LABEL  = { new: "Mark Contacted", contacted: "Mark Closed" };
 // ═════════════════════════════════════════════════════════════════════════════
 //  MAIN COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
+const VALID_TABS = ["stats", "enquiries", "enrollments", "courses"];
+
 export default function CourseTable() {
   const navigate = useNavigate();
-  const [activeView, setActiveView] = useState("stats");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabFromUrl = searchParams.get("tab");
+  const [activeView, setActiveView] = useState(
+    VALID_TABS.includes(tabFromUrl) ? tabFromUrl : "stats"
+  );
+
+  const switchTab = (tab) => {
+    setActiveView(tab);
+    setSearchParams({ tab }, { replace: true });
+  };
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const [stats, setStats] = useState(null);
@@ -389,7 +401,7 @@ export default function CourseTable() {
           {VIEW_TABS.map((tab) => {
             const active = activeView === tab.value;
             return (
-              <button key={tab.value} onClick={() => setActiveView(tab.value)}
+              <button key={tab.value} onClick={() => switchTab(tab.value)}
                 style={{ padding: "10px 24px", border: "none", background: "none", cursor: "pointer", fontWeight: active ? 700 : 500, fontSize: "13.5px", color: active ? tab.color : "#6b7280", borderBottom: `2.5px solid ${active ? tab.color : "transparent"}`, marginBottom: "-2px", transition: "all 0.15s", whiteSpace: "nowrap" }}>
                 {tab.label}
               </button>
@@ -427,29 +439,51 @@ export default function CourseTable() {
             {enquiryLoading ? <LoadingState /> : enquiries.length === 0 ? <EmptyState msg="No enquiries found." /> : (
               <>
                 <div style={{ overflowX: "auto", borderRadius: "12px", border: "1px solid #edf1ee", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
-                  <Table className="table mb-0" style={{ borderCollapse: "collapse", minWidth: "900px" }}>
+                  <Table className="table mb-0" style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed", minWidth: "900px" }}>
+                    <colgroup>
+                      <col style={{ width: "52px" }} />
+                      <col style={{ width: "140px" }} />
+                      <col style={{ width: "190px" }} />
+                      <col style={{ width: "160px" }} />
+                      <col style={{ width: "120px" }} />
+                      <col style={{ width: "100px" }} />
+                      <col style={{ width: "96px" }} />
+                      <col style={{ width: "64px" }} />
+                    </colgroup>
                     <thead>
-                      <tr>{["S.No", "Name", "Contact", "Qualification", "Status", "Date", "Actions"].map((c) => <TH key={c}>{c}</TH>)}</tr>
+                      <tr>
+                        <TH>#</TH>
+                        <TH>Student</TH>
+                        <TH>Contact</TH>
+                        <TH>Course</TH>
+                        <TH>Qualification</TH>
+                        <TH center>Status</TH>
+                        <TH>Date</TH>
+                        <TH center>Action</TH>
+                      </tr>
                     </thead>
                     <tbody>
                       {enquiries.map((e, i) => (
                         <TR key={e.id} index={i}>
                           <TD style={{ fontWeight: 700, color: "#2563eb", fontSize: "13px" }}>{(enquiryMeta.page - 1) * enquiryMeta.limit + i + 1}</TD>
-                          <TD>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111827" }}>{e.name || "—"}</p>
+                          <TD truncate>
+                            <span style={{ fontWeight: 700, fontSize: "13px", color: "#111827" }}>{e.name || "—"}</span>
                           </TD>
                           <TD>
-                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12.5px", color: "#374151" }}>
-                              <LuMail size={11} color="#888" /> {e.email || "—"}
+                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#374151", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              <LuMail size={10} color="#888" style={{ flexShrink: 0 }} /> {e.email || "—"}
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#9ca3af", marginTop: "2px" }}>
-                              <LuPhone size={11} /> {e.phone || "—"}
+                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "11.5px", color: "#9ca3af", marginTop: "2px" }}>
+                              <LuPhone size={10} style={{ flexShrink: 0 }} /> {e.phone || "—"}
                             </div>
                           </TD>
-                          <TD style={{ fontSize: "12.5px", color: "#374151" }}>{e.qualification || "—"}</TD>
-                          <TD><EnquiryStatusBadge status={e.status} /></TD>
+                          <TD truncate style={{ fontSize: "12.5px", fontWeight: 600, color: e.course_title ? "#111827" : "#9ca3af" }}>
+                            {e.course_title || "—"}
+                          </TD>
+                          <TD truncate style={{ fontSize: "12.5px", color: "#374151" }}>{e.qualification || "—"}</TD>
+                          <TD style={{ textAlign: "center" }}><EnquiryStatusBadge status={e.status} /></TD>
                           <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{formatDate(e.created_at)}</TD>
-                          <TD>
+                          <TD style={{ textAlign: "center" }}>
                             <ActionBtn onClick={() => openEnquiryDetail(e.id)} title="View Details" bg="#eff6ff">
                               <FaEye style={{ color: "#3b82f6", fontSize: "13px" }} />
                             </ActionBtn>
@@ -484,31 +518,60 @@ export default function CourseTable() {
             {enrollmentLoading ? <LoadingState /> : enrollments.length === 0 ? <EmptyState msg="No enrollments found." /> : (
               <>
                 <div style={{ overflowX: "auto", borderRadius: "12px", border: "1px solid #edf1ee", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
-                  <Table className="table mb-0" style={{ borderCollapse: "collapse", minWidth: "1000px" }}>
+                  <Table className="table mb-0" style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed", minWidth: "1040px" }}>
+                    <colgroup>
+                      <col style={{ width: "52px" }} />
+                      <col style={{ width: "130px" }} />
+                      <col style={{ width: "180px" }} />
+                      <col style={{ width: "150px" }} />
+                      <col style={{ width: "110px" }} />
+                      <col style={{ width: "108px" }} />
+                      <col style={{ width: "140px" }} />
+                      <col style={{ width: "140px" }} />
+                      <col style={{ width: "96px" }} />
+                      <col style={{ width: "64px" }} />
+                    </colgroup>
                     <thead>
-                      <tr>{["S.No", "Name", "Contact", "Course Fee", "Payment Status", "Order ID", "Payment ID", "Enrolled On", "Actions"].map((c) => <TH key={c}>{c}</TH>)}</tr>
+                      <tr>
+                        <TH>#</TH>
+                        <TH>Student</TH>
+                        <TH>Contact</TH>
+                        <TH>Course</TH>
+                        <TH>Fee</TH>
+                        <TH center>Status</TH>
+                        <TH>Order ID</TH>
+                        <TH>Payment ID</TH>
+                        <TH>Enrolled On</TH>
+                        <TH center>Action</TH>
+                      </tr>
                     </thead>
                     <tbody>
                       {enrollments.map((en, i) => (
                         <TR key={en.id} index={i}>
                           <TD style={{ fontWeight: 700, color: "#7c3aed", fontSize: "13px" }}>{(enrollmentMeta.page - 1) * enrollmentMeta.limit + i + 1}</TD>
-                          <TD>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111827" }}>{en.name || "—"}</p>
+                          <TD truncate>
+                            <span style={{ fontWeight: 700, fontSize: "13px", color: "#111827" }}>{en.name || "—"}</span>
                           </TD>
                           <TD>
-                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12.5px", color: "#374151" }}>
-                              <LuMail size={11} color="#888" /> {en.email || "—"}
+                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#374151", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              <LuMail size={10} color="#888" style={{ flexShrink: 0 }} /> {en.email || "—"}
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#9ca3af", marginTop: "2px" }}>
-                              <LuPhone size={11} /> {en.phone || "—"}
+                            <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "11.5px", color: "#9ca3af", marginTop: "2px" }}>
+                              <LuPhone size={10} style={{ flexShrink: 0 }} /> {en.phone || "—"}
                             </div>
                           </TD>
-                          <TD style={{ fontWeight: 700, fontSize: "13px", color: "#111827" }}>{fmtRupees(en.course_fee)}</TD>
-                          <TD><PaymentStatusBadge status={en.payment_status} /></TD>
-                          <TD style={{ fontSize: "11.5px", color: "#374151", fontFamily: "monospace" }}>{en.razorpay_order_id || "—"}</TD>
-                          <TD style={{ fontSize: "11.5px", color: "#374151", fontFamily: "monospace" }}>{en.razorpay_payment_id || "—"}</TD>
+                          <TD truncate style={{ fontSize: "12.5px", fontWeight: 600, color: en.course_title ? "#111827" : "#9ca3af" }}>
+                            {en.course_title || "—"}
+                          </TD>
+                          <TD>
+                            <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111" }}>{fmtRupees(en.course_fee)}</p>
+                            {en.discount_applied > 0 && <p style={{ margin: 0, fontSize: "11px", color: "#16a34a" }}>-{fmtRupees(en.discount_applied)} off</p>}
+                          </TD>
+                          <TD style={{ textAlign: "center" }}><PaymentStatusBadge status={en.payment_status} /></TD>
+                          <TD truncate style={{ fontSize: "11.5px", color: "#374151", fontFamily: "monospace" }}>{en.razorpay_order_id || "—"}</TD>
+                          <TD truncate style={{ fontSize: "11.5px", color: "#374151", fontFamily: "monospace" }}>{en.razorpay_payment_id || "—"}</TD>
                           <TD style={{ fontSize: "12px", color: "#9ca3af", whiteSpace: "nowrap" }}>{formatDate(en.created_at)}</TD>
-                          <TD>
+                          <TD style={{ textAlign: "center" }}>
                             <ActionBtn onClick={() => openEnrollmentDetail(en.id)} title="View Details" bg="#f5f3ff">
                               <FaEye style={{ color: "#7c3aed", fontSize: "13px" }} />
                             </ActionBtn>
@@ -538,20 +601,43 @@ export default function CourseTable() {
 
             {coursesLoading ? <LoadingState /> : courses.length === 0 ? <EmptyState msg="No courses yet. Click 'Add Course' to create one." /> : (
               <div style={{ overflowX: "auto", borderRadius: "12px", border: "1px solid #edf1ee", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
-                <Table className="table mb-0" style={{ borderCollapse: "collapse", minWidth: "900px" }}>
+                <Table className="table mb-0" style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed", minWidth: "960px" }}>
+                  <colgroup>
+                    <col style={{ width: "52px" }} />
+                    <col />
+                    <col style={{ width: "90px" }} />
+                    <col style={{ width: "120px" }} />
+                    <col style={{ width: "108px" }} />
+                    <col style={{ width: "120px" }} />
+                    <col style={{ width: "72px" }} />
+                    <col style={{ width: "90px" }} />
+                    <col style={{ width: "60px" }} />
+                    <col style={{ width: "110px" }} />
+                  </colgroup>
                   <thead>
-                    <tr>{["#", "Title", "Type", "Fee", "Duration", "Language", "EMI", "Status", "Sort", "Actions"].map((c) => <TH key={c}>{c}</TH>)}</tr>
+                    <tr>
+                      <TH>#</TH>
+                      <TH>Course Title</TH>
+                      <TH center>Type</TH>
+                      <TH>Fee</TH>
+                      <TH>Duration</TH>
+                      <TH>Language</TH>
+                      <TH center>EMI</TH>
+                      <TH center>Status</TH>
+                      <TH center>Sort</TH>
+                      <TH center>Actions</TH>
+                    </tr>
                   </thead>
                   <tbody>
                     {courses.map((c, i) => (
                       <TR key={c.id} index={i}>
                         <TD style={{ fontWeight: 700, color: "#0369a1", fontSize: "13px" }}>{c.id}</TD>
                         <TD>
-                          <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111827" }}>{c.title}</p>
-                          <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af", fontFamily: "monospace" }}>{c.slug}</p>
+                          <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</p>
+                          {c.eligibility && <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Eligibility: {c.eligibility}</p>}
                         </TD>
-                        <TD>
-                          <span style={{ background: c.type === "long" ? "#eff6ff" : "#fef3c7", color: c.type === "long" ? "#2563eb" : "#92400e", border: `1px solid ${c.type === "long" ? "#bfdbfe" : "#fde68a"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700, textTransform: "capitalize" }}>
+                        <TD style={{ textAlign: "center" }}>
+                          <span style={{ background: c.type === "long" ? "#eff6ff" : "#fef3c7", color: c.type === "long" ? "#2563eb" : "#92400e", border: `1px solid ${c.type === "long" ? "#bfdbfe" : "#fde68a"}`, borderRadius: "20px", padding: "2px 9px", fontSize: "11px", fontWeight: 700, textTransform: "capitalize" }}>
                             {c.type}
                           </span>
                         </TD>
@@ -559,21 +645,21 @@ export default function CourseTable() {
                           <p style={{ margin: 0, fontWeight: 700, fontSize: "13px", color: "#111" }}>{fmtRupees(c.fee)}</p>
                           {c.original_fee && <p style={{ margin: 0, fontSize: "11px", color: "#9ca3af", textDecoration: "line-through" }}>{fmtRupees(c.original_fee)}</p>}
                         </TD>
-                        <TD style={{ fontSize: "12.5px", color: "#374151" }}>{c.duration || "—"}</TD>
-                        <TD style={{ fontSize: "12.5px", color: "#374151" }}>{c.language || "—"}</TD>
-                        <TD>
-                          <span style={{ background: c.emi_enabled ? "#f0fdf4" : "#f9fafb", color: c.emi_enabled ? "#16a34a" : "#9ca3af", border: `1px solid ${c.emi_enabled ? "#bbf7d0" : "#e5e7eb"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700 }}>
+                        <TD truncate style={{ fontSize: "12.5px", color: "#374151" }}>{c.duration || "—"}</TD>
+                        <TD truncate style={{ fontSize: "12.5px", color: "#374151" }}>{c.language || "—"}</TD>
+                        <TD style={{ textAlign: "center" }}>
+                          <span style={{ background: c.emi_enabled ? "#f0fdf4" : "#f9fafb", color: c.emi_enabled ? "#16a34a" : "#9ca3af", border: `1px solid ${c.emi_enabled ? "#bbf7d0" : "#e5e7eb"}`, borderRadius: "20px", padding: "2px 9px", fontSize: "11px", fontWeight: 700 }}>
                             {c.emi_enabled ? "Yes" : "No"}
                           </span>
                         </TD>
-                        <TD>
-                          <span style={{ background: c.is_active ? "#f0fdf4" : "#fef2f2", color: c.is_active ? "#16a34a" : "#ef4444", border: `1px solid ${c.is_active ? "#bbf7d0" : "#fecaca"}`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: 700 }}>
+                        <TD style={{ textAlign: "center" }}>
+                          <span style={{ background: c.is_active ? "#f0fdf4" : "#fef2f2", color: c.is_active ? "#16a34a" : "#ef4444", border: `1px solid ${c.is_active ? "#bbf7d0" : "#fecaca"}`, borderRadius: "20px", padding: "2px 9px", fontSize: "11px", fontWeight: 700 }}>
                             {c.is_active ? "Active" : "Inactive"}
                           </span>
                         </TD>
-                        <TD style={{ fontSize: "12.5px", color: "#374151", textAlign: "center" }}>{c.sort_order}</TD>
+                        <TD style={{ fontSize: "12.5px", color: "#374151", textAlign: "center" }}>{c.sort_order ?? 0}</TD>
                         <TD>
-                          <div style={{ display: "flex", gap: "6px" }}>
+                          <div style={{ display: "flex", gap: "5px", justifyContent: "center" }}>
                             <ActionBtn onClick={() => openEditCourse(c)} title="Edit" bg="#f0fdf4">
                               <FaEdit style={{ color: "#16a34a", fontSize: "12px" }} />
                             </ActionBtn>
@@ -814,6 +900,7 @@ function EnquiryDetail({ detail, onUpdateStatus, updatingStatus }) {
         <InfoRow label="Email"         value={detail.email} />
         <InfoRow label="Phone"         value={detail.phone} />
         <InfoRow label="Qualification" value={detail.qualification} />
+        {detail.course_title && <InfoRow label="Course Enquired" value={detail.course_title} />}
       </div>
       <InfoRow label="Message" value={detail.message} />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
@@ -841,7 +928,9 @@ function EnrollmentDetail({ detail }) {
         <InfoRow label="Name"           value={detail.name} />
         <InfoRow label="Email"          value={detail.email} />
         <InfoRow label="Phone"          value={detail.phone} />
+        {detail.course_title && <InfoRow label="Course" value={detail.course_title} />}
         <InfoRow label="Course Fee"     value={fmtRupees(detail.course_fee)} />
+        {detail.discount_applied > 0 && <InfoRow label="Discount Applied" value={fmtRupees(detail.discount_applied)} />}
         <InfoRow label="Payment Status" value={<PaymentStatusBadge status={detail.payment_status} />} />
         <InfoRow label="Enrolled On"    value={formatDateTime(detail.created_at)} />
       </div>
