@@ -27,6 +27,7 @@ const apiKeys = {
   dashboardRecentAppointments: "admin/dashboard-recent-appointments",
   dashboardRecentRegistrations: "admin/dashboard-recent-registrations",
   dashboardRecentGymRegistrations: "admin/dashboard-recent-gym-registrations",
+  dashboardRecentCourseEnrollments: "admin/dashboard-recent-course-enrollments",
   dashboardExport: "admin/dashboard-export",
   systemOverview: "admin/system-overview",
 

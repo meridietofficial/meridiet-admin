@@ -417,7 +417,17 @@ export default function CourseForm() {
       cancelLectureForm();
       fetchContent();
     } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to save lecture.");
+      if (!err?.response) {
+        // No response — likely blocked by a server proxy (Nginx) due to file size.
+        // The server must have: client_max_body_size 25m;  in nginx.conf
+        toast.error(
+          pptFile
+            ? `Upload failed — the file (${(pptFile.size / 1024 / 1024).toFixed(1)} MB) may exceed the server's upload limit. Ask your server admin to set client_max_body_size 25m in Nginx.`
+            : "Failed to save lecture. Check your connection and try again."
+        );
+      } else {
+        toast.error(err.response.data?.message || "Failed to save lecture.");
+      }
     } finally {
       setLectureSaving(false);
     }
@@ -689,7 +699,30 @@ export default function CourseForm() {
             </CFInput>
 
             <CFInput label="Intro Video ID (YouTube)">
-              <input value={courseForm.intro_video_id} onChange={(e) => handleCFChange("intro_video_id", e.target.value)} placeholder="e.g. xbnmuBPHofU" style={cfInputStyle} />
+              <input
+                value={courseForm.intro_video_id}
+                onChange={(e) => {
+                  let val = e.target.value.trim();
+                  // Extract bare ID from full YouTube URL if pasted
+                  try {
+                    const url = new URL(val);
+                    if (url.hostname === 'youtu.be') {
+                      val = url.pathname.slice(1).split('/')[0];
+                    } else {
+                      const v = url.searchParams.get('v');
+                      if (v) { val = v; }
+                      else {
+                        const parts = url.pathname.split('/');
+                        const idx = parts.findIndex(p => p === 'embed' || p === 'shorts' || p === 'v');
+                        if (idx !== -1 && parts[idx + 1]) val = parts[idx + 1];
+                      }
+                    }
+                  } catch { /* not a URL, use as-is */ }
+                  handleCFChange("intro_video_id", val);
+                }}
+                placeholder="e.g. xbnmuBPHofU (or paste a YouTube URL)"
+                style={cfInputStyle}
+              />
             </CFInput>
 
             <CFInput label="Sort Order">

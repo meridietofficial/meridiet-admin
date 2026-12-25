@@ -668,12 +668,12 @@ const Dashboard = () => {
         <RecentDietRequests dateRange={dateRange} />
       </div>
 
-      {/* ── Row 2b: Recent Appointments | Dietitian Regs | Gym Regs | Appointment Overview ── */}
+      {/* ── Row 2b: Recent Appointments | Dietitian Regs | Gym Regs | Course Enrollments ── */}
       <div className="dash-row2b" style={{ display: "grid", gap: "14px", marginBottom: "18px" }}>
         <RecentAppointments dateRange={dateRange} />
         <RecentRegistrations dateRange={dateRange} />
         <RecentGymRegistrations dateRange={dateRange} />
-        <AppointmentOverview dateRange={dateRange} />
+        <RecentCourseEnrollments dateRange={dateRange} />
       </div>
 
       {/* ── Row 3: User Growth | Consultations Overview — equal height charts ── */}
@@ -696,9 +696,9 @@ const Dashboard = () => {
           </div>
           <div>
             {userGrowthLoading ? (
-              <div style={{ height: "220px", borderRadius: "8px", background: "linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite" }} />
+              <div style={{ height: "160px", borderRadius: "8px", background: "linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite" }} />
             ) : (
-              <ResponsiveContainer width="100%" height={220}>
+              <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={userGrowthData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
                   <XAxis dataKey="week" tick={{ fontSize: 9, fill: "#aaa" }} axisLine={false} tickLine={false} />
@@ -732,9 +732,9 @@ const Dashboard = () => {
           </div>
           <div>
             {consultLoading ? (
-              <div style={{ height: "200px", borderRadius: "8px", background: "linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite" }} />
+              <div style={{ height: "150px", borderRadius: "8px", background: "linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.4s infinite" }} />
             ) : (
-              <ResponsiveContainer width="100%" height={200}>
+              <ResponsiveContainer width="100%" height={150}>
                 <AreaChart data={consultData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="consultGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1102,7 +1102,7 @@ function RecentAppointments({ dateRange }) {
   useEffect(() => {
     setLoading(true);
     const dp = dateRange?.from && dateRange?.to ? `&from=${dateRange.from}&to=${dateRange.to}` : "";
-    API.apiGet("dashboardRecentAppointments", `?limit=5${dp}`)
+    API.apiGet("dashboardRecentAppointments", `?limit=8${dp}`)
       .then(res => setItems(res?.data?.data?.appointments || []))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -1206,7 +1206,7 @@ function RecentRegistrations({ dateRange }) {
   useEffect(() => {
     setLoading(true);
     const dp = dateRange?.from && dateRange?.to ? `&from=${dateRange.from}&to=${dateRange.to}` : "";
-    API.apiGet("dashboardRecentRegistrations", `?limit=5${dp}`)
+    API.apiGet("dashboardRecentRegistrations", `?limit=8${dp}`)
       .then(res => setItems(res?.data?.data?.registrations || []))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -1300,7 +1300,7 @@ function RecentGymRegistrations({ dateRange }) {
   useEffect(() => {
     setLoading(true);
     const dp = dateRange?.from && dateRange?.to ? `&from=${dateRange.from}&to=${dateRange.to}` : "";
-    API.apiGet("dashboardRecentGymRegistrations", `?limit=5${dp}`)
+    API.apiGet("dashboardRecentGymRegistrations", `?limit=8${dp}`)
       .then(res => setItems(res?.data?.data?.registrations || []))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -1374,6 +1374,117 @@ function RecentGymRegistrations({ dateRange }) {
                   {r.amount != null && (
                     <span style={{ fontSize: "11px", fontWeight: 700, color: "#16a34a" }}>
                       ₹{Number(r.amount).toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Recent Course Enrollments — all except failed ────────────────────────────
+const ENROLL_STATUS_STYLE = {
+  paid:        { color: "#1E8E3E", bg: "#dcfce7", label: "Paid" },
+  emi_partial: { color: "#f59e0b", bg: "#fef3c7", label: "EMI" },
+  pending:     { color: "#888",    bg: "#f3f4f6", label: "Pending" },
+  failed:      { color: "#ef4444", bg: "#fee2e2", label: "Failed" },
+};
+
+function RecentCourseEnrollments({ dateRange }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    const dp = dateRange?.from && dateRange?.to ? `&from=${dateRange.from}&to=${dateRange.to}` : "";
+    API.apiGet("dashboardRecentCourseEnrollments", `?limit=8${dp}`)
+      .then(res => setItems(res?.data?.data?.enrollments || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [dateRange]);
+
+  return (
+    <Card>
+      <SectionHeader title="Recent Course Enrollments" actionLabel="View All"
+        action={() => window.location.href = "/dashboard/course-management?tab=enrollments"} />
+
+      {loading ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          {[...Array(5)].map((_, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", borderRadius: "10px", border: "1px solid #f0f4f1" }}>
+              <Skeleton w="34px" h="34px" radius="50%" />
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
+                <Skeleton w="60%" h="13px" />
+                <Skeleton w="40%" h="11px" />
+              </div>
+              <Skeleton w="60px" h="22px" radius="6px" />
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div style={{ textAlign: "center", padding: "30px 0", color: "#aaa" }}>
+          <LuUserPlus size={32} style={{ marginBottom: "8px", opacity: 0.4 }} />
+          <p style={{ margin: 0, fontSize: "13px" }}>No course enrollments found</p>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {items.map((r) => {
+            const ss = ENROLL_STATUS_STYLE[r.payment_status] || ENROLL_STATUS_STYLE.pending;
+            const initials = (r.name || "?").split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
+            const amountVal = r.amount_paid ?? r.course_fee;
+            return (
+              <div key={r.id} style={{
+                display: "flex", alignItems: "center", gap: "11px",
+                padding: "10px 12px", borderRadius: "10px",
+                border: "1px solid #f0f4f1", background: "#fafcfa",
+              }}>
+                <div style={{
+                  width: "34px", height: "34px", borderRadius: "50%", flexShrink: 0,
+                  background: "linear-gradient(135deg,#7c3aed,#a78bfa)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#fff" }}>{initials}</span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: "12px", fontWeight: 600, color: "#222", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {r.name || "—"}
+                  </p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px", flexWrap: "wrap" }}>
+                    <span style={{
+                      fontSize: "10px", fontWeight: 600, color: "#7c3aed",
+                      background: "#f3e8ff", borderRadius: "4px", padding: "1px 6px",
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "140px",
+                    }}>
+                      {r.course_title || "Course"}
+                    </span>
+                    {r.payment_plan === "emi" && (
+                      <span style={{ fontSize: "10px", fontWeight: 600, color: "#f59e0b", background: "#fef3c7", borderRadius: "4px", padding: "1px 5px" }}>
+                        EMI
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "2px" }}>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                    </span>
+                    <span style={{ fontSize: "10px", color: "#ccc" }}>·</span>
+                    <span style={{ fontSize: "10px", color: "#aaa" }}>
+                      {r.created_at ? new Date(r.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }) : ""}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "3px", flexShrink: 0 }}>
+                  <span style={{
+                    fontSize: "10px", fontWeight: 700, color: ss.color,
+                    background: ss.bg, borderRadius: "6px", padding: "2px 8px",
+                  }}>{ss.label}</span>
+                  {amountVal != null && (
+                    <span style={{ fontSize: "11px", fontWeight: 700, color: "#16a34a" }}>
+                      ₹{Number(amountVal).toLocaleString("en-IN")}
                     </span>
                   )}
                 </div>
